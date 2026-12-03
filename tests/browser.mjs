@@ -74,29 +74,20 @@ async function beginClock(page) {
   await page.clock.pauseAt(start);
 }
 
-test('mobile library, editing, repeat groups, settings, reorder and history', async () => {
+test('mobile library, editing, repeat groups, settings and reorder', async () => {
   const { page, context, failures } = await browserPage();
   try {
     await heading(page, 'Your routines');
     await page.screenshot({ path: 'test-results/01-library-empty.png' });
     await button(page, 'Settings').click();
-    await button(page, 'Manage categories').click();
-    await button(sheet(page), 'Add category').click();
-    await sheet(page).getByLabel('Name', { exact: true }).fill('Wellness');
-    await sheet(page).getByLabel('violet').check();
-    await button(sheet(page), 'Done').click();
-    await button(sheet(page), 'Add category').click();
-    await sheet(page).getByLabel('Name', { exact: true }).fill('Work');
-    await button(sheet(page), 'Done').click();
-    await sheet(page).getByRole('button', { name: /Move Work/ }).press('ArrowUp');
-    assert.deepEqual((await saved(page)).categories.map((c) => c.name), ['Work', 'Wellness']);
-    await button(sheet(page), 'Close').click();
+    assert.deepEqual(await page.getByRole('navigation').getByRole('button').allTextContents(), ['Routines', 'Timer', 'Settings']);
+    assert.equal(await button(page, 'Manage categories').count(), 0);
+    assert.equal(await button(page, 'Notifications').count(), 0);
+    await page.getByRole('switch', { name: 'Interface haptics' }).check();
     await button(page, 'Sound library').click();
     await button(sheet(page), 'Preview Soft chime').click();
     await button(sheet(page), 'Close').click();
-    await button(page, 'Notifications').click();
-    await sheet(page).getByText('Countdown alerts play while the app is open.').waitFor();
-    await button(sheet(page), 'Close').click();
+    assert.equal((await saved(page)).settings.haptics, true);
     await button(page, 'Routines').click();
     await button(page, 'Create routine').click();
     await page.getByLabel('Routine name').fill('Unsaved');
@@ -109,8 +100,7 @@ test('mobile library, editing, repeat groups, settings, reorder and history', as
     await page.getByLabel('Routine name').fill('Morning mobility');
     await page.getByLabel('Sun', { exact: true }).check();
     await page.getByLabel('pink', { exact: true }).check();
-    const wellness = (await saved(page)).categories.find((c) => c.name === 'Wellness');
-    await choose(page, 'Category', wellness.id);
+    assert.equal(await page.getByLabel('Category', { exact: true }).count(), 0);
     await button(page, 'Add activity').click();
     await sheet(page).getByLabel(/Notes/).fill('Keep shoulders relaxed.\nBreathe slowly.');
     await namedActivity(page, 'Shoulder circles', 8, async (dialog) => {
@@ -165,9 +155,7 @@ test('mobile library, editing, repeat groups, settings, reorder and history', as
     await page.getByRole('button', { name: /Move Morning mobility copy/ }).press('ArrowUp');
     await button(page, 'Done').click();
     assert.equal((await saved(page)).routines[0].name, 'Morning mobility copy');
-    await page.getByRole('searchbox').fill('not found');
-    await heading(page, 'No routines found');
-    await page.getByRole('searchbox').fill('');
+    assert.equal(await page.getByRole('searchbox').count(), 0);
     await button(page, 'Sort and reorder routines').click();
     await button(sheet(page), 'Name A–Z').click();
     assert.equal(await page.locator('.routine-row .row-open').first().getAttribute('aria-label'), 'Morning mobility');
@@ -198,19 +186,13 @@ test('mobile library, editing, repeat groups, settings, reorder and history', as
     await button(sheet(page), 'Delete routine').click();
     await button(sheet(page), 'Delete routine').click();
     assert.equal((await saved(page)).routines.length, 1);
-    await button(page, 'History').click();
-    await page.getByText('Ended early').waitFor();
-    assert.equal((await saved(page)).history.length, 1);
-    await button(page, 'Settings').click();
-    await button(page, 'Manage categories').click();
-    await button(sheet(page), 'Delete Wellness').click();
-    await button(sheet(page), 'Delete category').click();
-    assert.equal((await saved(page)).routines.find((r) => r.name === 'Morning mobility').category, '');
+    assert.equal((await saved(page)).active, null);
+    assert.equal(Object.hasOwn(await saved(page), 'history'), false);
     assert.deepEqual(failures, []);
   } finally { await context.close(); }
 });
 
-test('offline subdirectory load, exact paused recovery, temporary editing, repeat and history', async () => {
+test('offline subdirectory load, exact paused recovery, temporary editing, migration and repeat', async () => {
   const { page, context, failures } = await browserPage({ viewport: { width: 320, height: 680 } });
   try {
     const original = 'A very long first activity name wraps on narrow screens even with a continuous word';
@@ -255,10 +237,24 @@ test('offline subdirectory load, exact paused recovery, temporary editing, repea
     await button(sheet(page), 'Done').click();
     await page.getByText('Temporary follow-up', { exact: true }).waitFor();
     assert.equal((await saved(page)).routines[0].items[1].name, 'Original follow-up');
+    await page.evaluate(() => {
+      const key = 'routine-timer:data';
+      const stored = JSON.parse(localStorage.getItem(key));
+      stored.version = 1;
+      stored.routines[0].category = 'wellness';
+      stored.categories = [{ id: 'wellness', name: 'Wellness' }];
+      stored.history = [{ id: 'legacy-session' }];
+      localStorage.setItem(key, JSON.stringify(stored));
+    });
     await context.setOffline(true);
     await page.reload();
     await page.getByText('Session recovered', { exact: true }).waitFor();
     assert.equal(await page.locator('#countdown').innerText(), pausedClock);
+    const migrated = await saved(page);
+    assert.equal(migrated.version, 2);
+    assert.equal(Object.hasOwn(migrated, 'history'), false);
+    assert.equal(Object.hasOwn(migrated, 'categories'), false);
+    assert.equal(Object.hasOwn(migrated.routines[0], 'category'), false);
     assert.equal(await button(page, 'More controls').count(), 0);
     assert.equal(await page.getByRole('navigation').count(), 0);
     await page.screenshot({ path: 'test-results/04-recovered-320px.png', fullPage: true });
@@ -272,18 +268,17 @@ test('offline subdirectory load, exact paused recovery, temporary editing, repea
     await heading(page, 'Temporary follow-up');
     await page.clock.runFor(5300);
     await heading(page, 'Routine complete');
-    await page.getByText('Saved to history').waitFor();
-    assert.equal((await saved(page)).history.length, 1);
+    await page.getByText('Actual duration').waitFor();
+    await page.getByText('Activities completed').waitFor();
+    assert.equal(await page.getByText(/saved to history/i).count(), 0);
+    assert.equal((await saved(page)).active, null);
     await button(page, 'Repeat routine').click();
     await heading(page, original);
     await page.getByText('Original follow-up', { exact: true }).waitFor();
     await button(page, 'End').click();
     await button(sheet(page), 'End session').click();
-    await button(page, 'History').click();
-    assert.equal(await page.locator('.history-row').count(), 2);
-    const rows = (await saved(page)).history;
-    assert.equal(new Set(rows.map((row) => row.id)).size, 2);
-    assert.ok(rows.find((row) => row.result === 'completed').elapsed < 8000);
+    assert.equal((await saved(page)).active, null);
+    assert.equal(Object.hasOwn(await saved(page), 'history'), false);
     await page.reload();
     await heading(page, 'Your routines');
     await button(page, 'Recovery and saved settings').waitFor();
@@ -344,11 +339,9 @@ test('standalone favorites, current repeat, precise controls and unsupported cap
     await page.getByText('Round 4', { exact: true }).waitFor();
     await button(page, 'End').click();
     await button(sheet(page), 'End session').click();
-    await button(page, 'History').click();
-    await heading(page, 'No routine history');
+    assert.equal(Object.hasOwn(await saved(page), 'history'), false);
     await button(page, 'Settings').click();
-    await button(page, 'Notifications').click();
-    await sheet(page).getByText(/Notifications are unavailable/).waitFor();
+    assert.equal(await button(page, 'Notifications').count(), 0);
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

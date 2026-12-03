@@ -1,8 +1,8 @@
-import { activityFrom, categoryFrom, colorKey, ICONS, integer, MAX_DURATION, MAX_OCCURRENCES, MAX_REPEAT,
+import { activityFrom, colorKey, ICONS, integer, MAX_DURATION, MAX_OCCURRENCES, MAX_REPEAT,
   routineFrom, timerFrom, validateRoutine } from './model.js';
 
 export const STORE_KEY = 'routine-timer:data';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 const MAX_MS = MAX_DURATION * 1000;
 const packedPlans = new WeakMap();
 
@@ -35,7 +35,7 @@ function unpackPlan(plan) {
 }
 
 export function freshData() {
-  return { version: SCHEMA_VERSION, routines: [], categories: [], history: [], timer: timerFrom(),
+  return { version: SCHEMA_VERSION, routines: [], timer: timerFrom(),
     settings: { haptics: false }, active: null };
 }
 
@@ -78,18 +78,24 @@ export function restoreActive(s) {
 export function readData(storage) {
   const raw = storage.getItem(STORE_KEY);
   if (!raw) return freshData();
-  const value = JSON.parse(raw);
+  let value = JSON.parse(raw);
+  if (value?.version === 1) {
+    // Preserve raw routines and checkpoints during the one-time, atomic rewrite.
+    value = {
+      version: SCHEMA_VERSION,
+      routines: list(value.routines).map((routine) => {
+        if (!routine || typeof routine !== 'object') return routine;
+        const { category, ...saved } = routine;
+        return saved;
+      }),
+      timer: value.timer, settings: value.settings, active: value.active,
+    };
+    storage.setItem(STORE_KEY, JSON.stringify(value));
+  }
   if (!value || value.version !== SCHEMA_VERSION) throw new Error('This version cannot read the saved data.');
-  const categories = list(value.categories).filter((c) => validId(c?.id)).map(categoryFrom).filter((c) => c.name.trim());
   const routines = list(value.routines).filter((r) => validId(r?.id)).map(routineFrom).filter((r) => !validateRoutine(r));
-  const knownCategories = new Set(categories.map((c) => c.id));
-  for (const routine of routines) if (!knownCategories.has(routine.category)) routine.category = '';
-  const history = list(value.history).filter((h) => validId(h?.id) && name(h.name) && time(h.endedAt) &&
-    h.endedAt <= 8640000000000000 && time(h.elapsed) && ['completed', 'ended'].includes(h.result)).map((h) => ({
-    ...h, icon: Object.hasOwn(ICONS, h.icon) ? h.icon : 'spark', color: colorKey(h.color),
-  }));
   return {
-    version: SCHEMA_VERSION, routines, categories, history: [...new Map(history.map((h) => [h.id, h])).values()],
+    version: SCHEMA_VERSION, routines,
     timer: timerFrom(value.timer), settings: { haptics: value.settings?.haptics === true },
     active: restoreActive(value.active),
   };

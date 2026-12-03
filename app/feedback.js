@@ -142,11 +142,3 @@ export async function setWakeLock(active) {
   } catch { /* Denied or unsupported. */ }
   finally { wakePending = false; }
 }
-
-export function notificationStatus() {
-  return globalThis.Notification?.permission ?? 'unsupported';
-}
-
-export async function requestNotifications() {
-  try { await globalThis.Notification?.requestPermission(); } catch { /* Unsupported platform state. */ }
-}

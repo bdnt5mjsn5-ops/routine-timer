@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Countdown, conclude, routineSession, timerSession } from '../app/engine.js';
+import { Countdown, routineSession, timerSession } from '../app/engine.js';
 import { compileRoutine, duplicateRoutine, newActivity, newGroup, newRoutine, newTimer, routineStats, validateRoutine } from '../app/model.js';
 import { freshData, readData, saveData, STORE_KEY } from '../app/storage.js';
 
@@ -153,41 +153,35 @@ test('interrupted countdown resumes from the checkpoint regardless of how long i
   assert.equal(next.state.recovered, false);
 });
 
-test('history snapshots and persists completion once, independent of later routine edits', () => {
-  const routine = fixture([activity('A', 1)], { preparation: 1 });
-  routine.icon = 'sun';
-  routine.color = 'orange';
-  const e = new Countdown(routineSession(routine), 0);
-  e.advance(2000);
-  const db = freshData();
-  db.routines = [routine];
-  conclude(db, e.state, 'completed', 1001);
-  conclude(db, e.state, 'completed', 1002);
-  routine.name = 'Renamed';
-  routine.color = 'pink';
-  db.routines = [];
-  const disk = new MemoryStorage();
-  saveData(disk, db);
-  const reopened = readData(disk);
-  assert.deepEqual(reopened.history, [{
-    id: e.state.id, name: 'My routine', icon: 'sun', color: 'orange',
-    endedAt: 1001, elapsed: 2000, count: 1, result: 'completed',
-  }]);
-  assert.equal(reopened.active, null);
-});
+test('schema 1 migration removes retired data and preserves routines, settings and checkpoints', () => {
+  const routine = { ...fixture(), favorite: true, color: '#243344' };
+  for (const checkpoint of [routineSession(routine), timerSession(newTimer(), 42)]) {
+    const disk = new MemoryStorage();
+    const db = freshData();
+    db.routines = [{ ...routine, category: 'old-category' }, fixture()];
+    db.timer = { ...db.timer, favorites: [42, 180], sound: 'bloom', vibration: true };
+    db.settings.haptics = true;
+    const engine = new Countdown(checkpoint, 0);
+    engine.advance(1550);
+    db.active = engine.state;
+    saveData(disk, db);
+    const original = JSON.parse(disk.getItem(STORE_KEY));
+    disk.setItem(STORE_KEY, JSON.stringify({ ...original, version: 1, categories: [{ id: 'old-category' }],
+      history: [{ id: 'old-session' }] }));
 
-test('early-ended routine excludes paused time and standalone timer produces no history', () => {
-  const e = new Countdown(routineSession(fixture()), 0);
-  e.command('pause', 800);
-  e.advance(9900);
-  const db = freshData();
-  conclude(db, e.state, 'ended', 9900);
-  const timer = new Countdown(timerSession(newTimer(), 1), 0);
-  timer.advance(1000);
-  conclude(db, timer.state, 'completed', 10000);
-  assert.equal(db.history.length, 1);
-  assert.equal(db.history[0].elapsed, 800);
-  assert.equal(db.history[0].result, 'ended');
+    const upgraded = readData(disk);
+    const raw = disk.getItem(STORE_KEY);
+    assert.deepEqual(JSON.parse(raw), { ...original, version: 2, routines: [routine, db.routines[1]] });
+    assert.deepEqual(upgraded.routines, [routine, db.routines[1]]);
+    assert.deepEqual(upgraded.timer, db.timer);
+    assert.equal(upgraded.settings.haptics, true);
+    assert.equal(upgraded.active.status, 'paused');
+    assert.equal(upgraded.active.remaining, checkpoint.remaining);
+    assert.equal(upgraded.active.elapsed, 1550);
+    assert.deepEqual(upgraded.active.plan, checkpoint.plan);
+    assert.deepEqual(readData(disk), upgraded);
+    assert.equal(disk.getItem(STORE_KEY), raw);
+  }
 });
 
 test('standalone fixed count and indefinite repetition honor the original duration after adjustments', () => {
@@ -227,9 +221,9 @@ test('malformed snapshots are rejected and newer databases are preserved', () =>
   db.active.plan = [{ ...db.active.plan[0], duration: -1 }, ...db.active.plan.slice(1)];
   saveData(disk, db);
   assert.equal(readData(disk).active, null);
-  disk.setItem(STORE_KEY, '{"version":2}');
+  disk.setItem(STORE_KEY, '{"version":3}');
   assert.throws(() => readData(disk), /cannot read/);
-  assert.equal(disk.getItem(STORE_KEY), '{"version":2}');
+  assert.equal(disk.getItem(STORE_KEY), '{"version":3}');
 });
 
 test('duplicated routines have their own identity and independently editable activities', () => {

@@ -222,17 +222,3 @@ export class Countdown {
     }
   }
 }
-
-export function historyEntry(session, result, endedAt) {
-  return {
-    id: session.id, name: session.name, icon: session.icon, color: session.color,
-    endedAt, elapsed: session.elapsed, count: session.completed.length, result,
-  };
-}
-
-export function conclude(db, session, result, endedAt) {
-  if (session.kind === 'routine' && !db.history.some((entry) => entry.id === session.id)) {
-    db.history.unshift(historyEntry(session, result, endedAt));
-  }
-  db.active = null;
-}

@@ -11,9 +11,9 @@ GitHub Pages serves the checked-in root assets from `main` in branch deployment 
 | Module | Responsibility |
 | --- | --- |
 | `model.js` | Defaults, limits, validation, duration formatting, editable models and repeat expansion |
-| `engine.js` | Deterministic countdown phases, monotonic elapsed time, commands, events and history snapshots |
+| `engine.js` | Deterministic countdown phases, monotonic elapsed time, commands, and events |
 | `storage.js` | Versioned local data, normalized saved models, checkpoint validation and paused recovery |
-| `feedback.js` | Built-in Web Audio tones, browser speech, vibration, wake lock and notification permissions |
+| `feedback.js` | Built-in Web Audio tones, browser speech, vibration, and wake lock |
 | `views.js`, `components.js`, `sheets.js` | Interface rendering, accessible controls, reusable fields and dialogs |
 | `interactions.js` | Duration wheels, pointer and keyboard reordering, and form reading |
 | `main.js` | Screen and sheet orchestration, active-session guard, persistence, and lifecycle events |
@@ -21,11 +21,11 @@ GitHub Pages serves the checked-in root assets from `main` in branch deployment 
 
 ## Local data
 
-One versioned `routine-timer:data` document in `localStorage` contains ordered routines and categories, timer settings and favorite durations, the interface haptics preference, immutable history entries, and one optional active checkpoint. A routine has its own settings and a list of activities or one-level repeat groups. Activities carry optional overrides. A category is attached by ID. A favorite duration stores seconds only.
+One versioned `routine-timer:data` document in `localStorage` contains ordered routines, timer settings and favorite durations, the interface haptics preference, and one optional active checkpoint. A routine has its own settings and a list of activities or one-level repeat groups. Activities carry optional overrides. A favorite duration stores seconds only.
 
 A checkpoint includes the working activity plan, current occurrence and phase, remaining time, elapsed active time, completed occurrence indices, and the original routine identity. The checkpoint stores repeated plan entries once and preserves occurrence-specific changes. It is written at start, approximately once per second while running, on phase/control changes, and when the page becomes hidden or exits. A sudden termination can lose up to the latest checkpoint interval if the browser has not delivered the lifecycle event. Restoration validates the data, forces it to paused, and acquires the browser’s named Web Lock where available. The lock prevents a second same-origin tab from running a concurrent session. Storage events coordinate tabs on browsers without Web Locks, where simultaneous cross-tab starts can race.
 
-Completion or early ending appends an immutable history snapshot and removes the checkpoint in one local storage write. The session ID prevents duplicate history records. Standalone timers remove their checkpoint without adding history. Invalid records are validated on read. An unreadable or newer schema leaves the raw document intact. Storage is bounded by browser quota and may be cleared or evicted. The app reports write failures and can continue in the current page with volatile data. There is no data transfer between Safari, an installed web app or another browser if the platform gives them separate storage.
+Completion and early ending clear the checkpoint. The routine completion summary stays in memory until Done or Repeat. Schema 2 upgrades schema 1 on load through a single rewrite of the same local storage key. It drops category definitions, routine category assignments, and old session history. It copies the remaining routine data and the exact timer, preferences, and active checkpoint before ordinary read validation. Invalid records are validated on read. An unreadable or newer schema leaves the raw document intact. Storage is bounded by browser quota and may be cleared or evicted. The app reports write failures and can continue in the current page with volatile data. There is no data transfer between Safari, an installed web app or another browser if the platform gives them separate storage.
 
 ## Timing and product decisions
 
@@ -36,4 +36,4 @@ Completion or early ending appends an immutable history snapshot and removes the
 - The main screen shows the first activity during preparation as Up next and shows the next activity during a transition. Temporary edits target a single upcoming occurrence and are saved in the session checkpoint only. Dragging reorders siblings within their current routine or group.
 - Duration wheels support up to 99h 59m 59s. Activities and standalone runs require at least one second. Preparation and transitions default to zero. Repeat counts are 1–99, with a maximum of 1,200 activity occurrences per routine to bound plan size. A standalone favorite uses the current settings. A standalone restart resets the current countdown to its original duration while keeping repeat count and elapsed time. An adjustment changes remaining time without changing original duration. Reducing to zero completes the countdown while running or on explicit resume if paused.
 - New routine defaults use automatic progression, one round, a chime, and optional speech and vibration off. The standalone timer starts with five minutes selected and repeats off. The default enabled speech cue selections are 10, 3, 2, and 1 seconds. Preparation uses routine speech settings. Activities and transitions use applicable activity overrides. The voice picker uses reported device voices and prefers locally installed voices for the default. Named voices may depend on connectivity. Silent mode suppresses playback sound, speech and vibration.
-- Notification settings reflect browser permission and explain how to change it. The app’s countdown alerts run in the foreground. Reliable lock-screen, background execution and alerts, media compatibility, and device interruption behavior are outside the initial guarantee.
+- The app’s countdown alerts run in the foreground. Reliable lock-screen, background execution and alerts, media compatibility, and device interruption behavior are outside the initial guarantee.

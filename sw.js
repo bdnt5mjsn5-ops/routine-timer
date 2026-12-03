@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'routine-timer:' + scope.pathname + ':';
-const releaseCache = cachePrefix + 'c18d49f76962cd7e';
+const releaseCache = cachePrefix + 'a626b12dcb878473';
 const assets = ["./app/components.js","./app/engine.js","./app/feedback.js","./app/interactions.js","./app/main.js","./app/model.js","./app/sheets.js","./app/storage.js","./app/views.js","./icons/apple-touch-icon.png","./icons/icon-192.png","./icons/icon-512.png","./icons/maskable-512.png","./index.html","./manifest.webmanifest","./styles.css"].map((file) => new URL(file, scope).href);
 const exactAssets = new Set(assets);
 const documentURL = new URL('./index.html', scope).href;

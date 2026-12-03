@@ -1,8 +1,8 @@
-import { activityFrom, categoryFrom, clock, colorOf, duplicateRoutine, integer, MAX_REPEAT, newActivity,
+import { activityFrom, clock, colorOf, duplicateRoutine, integer, MAX_REPEAT, newActivity,
   newGroup, newRoutine, routineFrom, uid, validateRoutine } from './model.js';
-import { Countdown, conclude, routineSession, timerSession } from './engine.js';
+import { Countdown, routineSession, timerSession } from './engine.js';
 import { freshData, readData, saveData, STORE_KEY } from './storage.js';
-import { deliver, notificationStatus, previewSound, requestNotifications, setWakeLock, stopFeedback, unlockAudio, vibrate } from './feedback.js';
+import { deliver, previewSound, setWakeLock, stopFeedback, unlockAudio, vibrate } from './feedback.js';
 import { dataId, durationValue, esc, iconButton, refreshVoicePicker, toolRow } from './components.js';
 import { captureForm, enableReordering, mountWheels, move } from './interactions.js';
 import * as view from './views.js';
@@ -13,7 +13,7 @@ const nav = document.querySelector('#navigation');
 const sheet = document.querySelector('#sheet');
 const notice = document.querySelector('#notice');
 const tabId = uid();
-const library = { query: '', filter: 'all', sort: 'manual', reordering: false };
+const library = { favoritesOnly: false, sort: 'manual', reordering: false };
 let db;
 let readable = true;
 let storageAvailable = true;
@@ -75,26 +75,22 @@ function focusPage() {
 }
 
 function render(resetScroll = false) {
-  const filterScroll = app.querySelector('.filters')?.scrollLeft;
   const focused = document.activeElement;
   const detail = db.routines.find((routine) => routine.id === detailId);
   let content;
   if (engine) content = view.active(engine, colorOf);
   else if (remoteSession) content = `<div class="page remote-session"><h1 tabindex="-1">Session open in another tab</h1>
-    <p>Continue in the tab with the active countdown.</p>${view.secondary('retry-recovery', 'Check again', 'history')}</div>`;
+    <p>Continue in the tab with the active countdown.</p>${view.secondary('retry-recovery', 'Check again', 'repeat')}</div>`;
   else if (result) content = view.completion(result);
-  else if (page === 'editor') content = view.editor(draft, db, isNew, editorError);
-  else if (page === 'details' && detail) content = view.details(detail, db);
+  else if (page === 'editor') content = view.editor(draft, isNew, editorError);
+  else if (page === 'details' && detail) content = view.details(detail);
   else if (tab === 'timer') content = view.timerSetup(db.timer, timerError);
-  else if (tab === 'history') content = view.history(db.history);
   else if (tab === 'settings') content = view.settings(db);
   else content = view.library(db, library);
 
   syncDraftGuard();
   syncPolling();
   app.innerHTML = content;
-  const filters = app.querySelector('.filters');
-  if (filters && filterScroll) filters.scrollLeft = filterScroll;
   nav.innerHTML = !engine && !remoteSession && !result && page !== 'editor' ? view.nav(tab) : '';
   document.body.classList.toggle('with-nav', Boolean(nav.innerHTML));
   document.body.classList.toggle('session', Boolean(engine || result));
@@ -229,15 +225,6 @@ function itemEdit(parent, id, index) {
 function groupEdit(id) {
   const selected = draft.items.find((item) => item.type === 'group' && item.id === id);
   openSheet(selected ? 'Edit repeat group' : 'New repeat group', sheets.groupForm(selected ?? newGroup()), { id });
-}
-
-function categoryEdit(id) {
-  const selected = db.categories.find((category) => category.id === id);
-  openSheet(selected ? 'Edit category' : 'New category', sheets.categoryForm(selected ?? categoryFrom()), { id });
-}
-
-function categoryManager() {
-  openSheet('Manage categories', sheets.categoriesSheet(db.categories), { kind: 'categories' });
 }
 
 function addOrReplace(items, next, oldId) {
@@ -394,13 +381,8 @@ function signature(state) {
 function finishSession(reason) {
   const session = engine.state;
   closeSheet(false);
-  const current = latest();
-  if (current.history !== db.history) {
-    const ids = new Set(db.history.map((entry) => entry.id));
-    db.history.push(...current.history.filter((entry) => !ids.has(entry.id)));
-  }
-  conclude(db, session, reason, Date.now());
-  const saved = persist();
+  db.active = null;
+  persist();
   freeLease();
   void setWakeLock(false);
   if (reason === 'completed' && session.kind === 'timer') {
@@ -409,7 +391,7 @@ function finishSession(reason) {
   }
   engine = null;
   if (reason === 'completed') {
-    result = { ...session, historySaved: saved };
+    result = session;
     render(true);
   } else {
     stopFeedback();
@@ -471,11 +453,6 @@ function interrupt() {
   render();
 }
 
-function renderVisibleRows() {
-  const rows = document.querySelector('#library-results');
-  if (rows) rows.innerHTML = view.libraryRows(db.routines, library);
-}
-
 function duplicateItem(item) {
   const copy = structuredClone(item);
   copy.id = uid();
@@ -511,11 +488,12 @@ const handlers = {
     if (JSON.stringify(draft) === originalDraft) leave();
     else confirm('Discard changes?', 'Your unsaved edits will be lost.', 'Discard changes', leave);
   },
-  filter: (_, id) => { library.filter = id; library.reordering = false; render(); },
+  'show-all': () => { library.favoritesOnly = false; render(); },
+  'show-favorites': () => { library.favoritesOnly = true; library.reordering = false; render(); },
   sort: () => openSheet('Sort routines', sheets.sortSheet(library.sort, db.routines.length > 1)),
   'set-sort': (_, id) => { library.sort = id; library.reordering = false; closeSheet(); render(); },
   'reorder-library': () => {
-    Object.assign(library, { sort: 'manual', reordering: true, query: '', filter: 'all' });
+    Object.assign(library, { sort: 'manual', reordering: true, favoritesOnly: false });
     closeSheet(); render();
   },
   'finish-reorder': () => { library.reordering = false; render(); },
@@ -542,7 +520,7 @@ const handlers = {
     persist();
     openDetails(copy.id);
   },
-  'delete-routine': (_, id) => confirm('Delete routine?', 'This removes the saved routine. Its past sessions stay in History.', 'Delete routine', () => {
+  'delete-routine': (_, id) => confirm('Delete routine?', 'This removes the saved routine from your library.', 'Delete routine', () => {
     db.routines = db.routines.filter((r) => r.id !== id);
     persist();
     goRoot('routines');
@@ -607,7 +585,7 @@ const handlers = {
   'edit-upcoming': (_, id) => itemEdit('', '', Number(id)),
   adjust: () => openSheet('Adjust time', sheets.adjustSheet(), { kind: 'adjust' }),
   'end-confirm': () => confirm(engine.state.kind === 'routine' ? 'End routine?' : 'End timer?',
-    engine.state.kind === 'routine' ? 'This session will be saved to History as ended early.' : 'This will stop the current countdown.', 'End session', () => {
+    'This will stop the current session.', 'End session', () => {
       advance();
       if (engine && engine.state.status !== 'done') finishSession('ended');
     }),
@@ -615,24 +593,7 @@ const handlers = {
   'completion-done': () => { result = null; goRoot('routines'); },
   'repeat-routine': () => startRoutine(result.routineId),
   'dismiss-timer': () => { engine = null; goRoot('timer'); },
-  notifications: () => openSheet('Notifications', sheets.notificationSheet(notificationStatus()), { kind: 'notifications' }),
-  'request-notifications': async () => {
-    await requestNotifications();
-    if (sheet.open && sheetContext?.kind === 'notifications' && !engine) {
-      render();
-      openSheet('Notifications', sheets.notificationSheet(notificationStatus()), { kind: 'notifications' });
-    }
-  },
   'sound-library': () => openSheet('Sound library', sheets.soundRows()),
-  categories: categoryManager,
-  'edit-category': (_, id) => categoryEdit(id),
-  'delete-category': (_, id) => confirm('Delete category?', 'Routines in this category will become uncategorized.', 'Delete category', () => {
-    db.categories = db.categories.filter((c) => c.id !== id);
-    for (const routine of db.routines) if (routine.category === id) routine.category = '';
-    if (library.filter === id) library.filter = 'all';
-    persist(); render();
-    categoryManager();
-  }),
 };
 
 function removeItem() {
@@ -705,17 +666,6 @@ sheet.addEventListener('submit', (event) => {
         announceCompletion: values.checked('announceCompletion'), cues: values.list('cues') };
       closeSheet(); render();
       break;
-    case 'category': {
-      if (!label) { formError('Give the category a name.'); return; }
-      if (db.categories.some((c) => c.id !== context.id && c.name.toLocaleLowerCase() === label.toLocaleLowerCase())) {
-        formError('A category with this name already exists.');
-        return;
-      }
-      const next = categoryFrom({ id: context.id, name: label, color: values.value('color') || values.value('customColor') });
-      addOrReplace(db.categories, next, context.id);
-      persist(); render(); categoryManager();
-      break;
-    }
     case 'adjust':
       if (!engine || engine.state.recovered) return;
       closeSheet();
@@ -726,16 +676,7 @@ sheet.addEventListener('submit', (event) => {
 
 app.addEventListener('input', (event) => {
   const input = event.target;
-  if (input.id === 'library-search') {
-    library.query = input.value;
-    if (library.reordering) {
-      library.reordering = false;
-      render();
-      const field = document.querySelector('#library-search');
-      field.focus();
-
-    } else renderVisibleRows();
-  } else if (page === 'editor' && input.name === 'name') {
+  if (page === 'editor' && input.name === 'name') {
     draft.name = input.value;
     syncDraftGuard();
     editorError = '';
@@ -745,7 +686,7 @@ app.addEventListener('input', (event) => {
 
 app.addEventListener('change', (event) => {
   const input = event.target;
-  if (page === 'editor' && ['category', 'color', 'customColor', 'icon'].includes(input.name)) {
+  if (page === 'editor' && ['color', 'customColor', 'icon'].includes(input.name)) {
     draft[input.name === 'customColor' ? 'color' : input.name] = input.value;
     syncDraftGuard();
     return;
@@ -786,13 +727,12 @@ sheet.addEventListener('change', (event) => {
 });
 
 function onMove(scope, parent, id, target) {
-  const items = scope === 'library' ? db.routines : scope === 'categories' ? db.categories : itemsIn(parent);
+  const items = scope === 'library' ? db.routines : itemsIn(parent);
   if (!items) return;
   move(items, items.findIndex((item) => item.id === id), target);
   if (scope === 'activities') return render();
   persist();
   render();
-  if (scope === 'categories') categoryManager();
 }
 enableReordering(app, onMove);
 enableReordering(sheet, onMove);

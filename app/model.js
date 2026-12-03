@@ -38,7 +38,7 @@ export function newDefaults() {
 }
 
 export function newRoutine() {
-  return { id: uid(), name: '', icon: 'spark', color: 'teal', category: '', favorite: false,
+  return { id: uid(), name: '', icon: 'spark', color: 'teal', favorite: false,
     lastUsed: 0, items: [], settings: newDefaults() };
 }
 
@@ -84,7 +84,7 @@ export function routineFrom(input) {
   const value = object(input);
   return {
     id: id(value.id), name: string(value.name, 100), icon: choice(value.icon, ICONS, 'spark'),
-    color: colorKey(value.color), category: string(value.category, 128),
+    color: colorKey(value.color),
     favorite: bool(value.favorite), lastUsed: integer(value.lastUsed, 0, Number.MAX_SAFE_INTEGER, 0),
     settings: rules(value.settings),
     items: list(value.items).slice(0, MAX_OCCURRENCES).map((item) => item?.type === 'group' ? {
@@ -93,11 +93,6 @@ export function routineFrom(input) {
         .filter((child) => child?.type !== 'group').slice(0, MAX_OCCURRENCES).map(activityFrom),
     } : activityFrom(item)),
   };
-}
-
-export function categoryFrom(input) {
-  const value = object(input);
-  return { id: id(value.id), name: string(value.name, 60), color: colorKey(value.color) };
 }
 
 export function timerFrom(input) {

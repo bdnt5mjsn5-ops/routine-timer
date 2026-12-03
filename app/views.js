@@ -1,14 +1,13 @@
 import { clock, lengthText, routineStats, SOUNDS } from './model.js';
 import { action, accent, badge, dataId, durationControl, emptyState, esc, icon, iconButton, icons, input,
   numberField, options, soundPicker, swatches, toggle, toolRow } from './components.js';
-import { notificationStatus } from './feedback.js';
 
 const primary = (id, label, glyph = '', extra = '') => action(id, label,
   `class="button primary" ${extra}`, `${glyph ? icon(glyph, 19) : ''}${esc(label)}`);
 export const secondary = (id, label, glyph = '', extra = '') => action(id, label,
   `class="button secondary" ${extra}`, `${glyph ? icon(glyph, 18) : ''}${esc(label)}`);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const tabs = { routines: 'Routines', timer: 'Timer', history: 'History', settings: 'Settings' };
+const tabs = { routines: 'Routines', timer: 'Timer', settings: 'Settings' };
 
 export function nav(tab) {
   return `<nav class="bottom-nav" aria-label="Main navigation"><div>${Object.entries(tabs).map(([id, label]) =>
@@ -29,22 +28,19 @@ function reorderHandle(label) {
 }
 
 export function libraryRows(routines, state) {
-  const query = state.query.trim().toLocaleLowerCase();
-  const visible = routines.filter((r) => (!query || r.name.toLocaleLowerCase().includes(query)) &&
-    (state.filter === 'all' || (state.filter === 'favorites' ? r.favorite : r.category === state.filter)));
+  const visible = state.favoritesOnly ? routines.filter((routine) => routine.favorite) : [...routines];
   const compareNames = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true });
   if (state.sort === 'alpha') visible.sort(compareNames);
   if (state.sort === 'recent') visible.sort((a, b) => b.lastUsed - a.lastUsed || compareNames(a, b));
   if (!visible.length) {
-    if (!routines.length && state.filter === 'all' && !query) {
+    if (!routines.length) {
       return `<section class="empty library-empty">
         <div class="library-art" aria-hidden="true"><i></i><i></i><span class="art-star a">${icon('spark', 23)}</span><span class="art-star b">${icon('spark', 16)}</span><span class="art-watch">${icon('logo', 59)}</span></div>
         <h2>Make time for a routine</h2><p>Build a sequence of timed activities for whatever you want to do, one step at a time.</p>
         ${primary('new-routine', 'Create routine', 'plus')}
       </section>`;
     }
-    return emptyState(query ? 'search' : 'routines', query ? 'No routines found' : 'No routines here',
-      query ? 'Try a different search.' : state.filter === 'favorites' ? 'Mark a routine as a favorite to see it here.' : 'Routines in this category will appear here.');
+    return emptyState('heart', 'No favorite routines', 'Mark a routine as a favorite to see it here.');
   }
   return `<div class="routine-list" data-reorder="library">${visible.map((routine) => {
     const stats = routineStats(routine);
@@ -60,17 +56,16 @@ export function libraryRows(routines, state) {
 }
 
 export function library(db, state) {
-  const entries = [['all', 'All', ''], ['favorites', 'Favorites', 'heart'], ...db.categories.map((c) => [c.id, c.name, '', c.color])];
   return `<div class="page library">${heading('Your routines', '', db.routines.length ? primary('new-routine', 'New routine', 'plus') : '')}
-    <div class="library-tools">
-      <label class="search">${icon('search', 19)}<input id="library-search" type="search" placeholder="Search routines" aria-label="Search routines" value="${esc(state.query)}" autocomplete="off"></label>
+    ${db.routines.length ? `<div class="library-tools">
+      <div class="favorite-views" role="group" aria-label="Routine views">
+        ${action('show-all', 'All', `class="chip" aria-pressed="${!state.favoritesOnly}"`)}
+        ${action('show-favorites', 'Favorites', `class="chip" aria-pressed="${state.favoritesOnly}"`, icon('heart', 15) + 'Favorites')}
+      </div>
       ${action('sort', 'Sort and reorder routines', 'class="button sort-button" title="Sort and reorder routines"', icon('sort', 19))}
-    </div>
-    <div class="filters" aria-label="Routine filters">${entries.map(([id, label, glyph, color]) =>
-      action('filter', label, `class="chip" ${dataId(id)} aria-pressed="${id === state.filter}"`,
-        `${glyph ? icon(glyph, 15) : color ? `<span class="category-dot" ${accent(color)}></span>` : ''}${esc(label)}`)).join('')}</div>
+    </div>` : ''}
     ${state.reordering ? `<div class="section-heading reorder-status"><p>Drag the handles to change the order.</p>${secondary('finish-reorder', 'Done')}</div>` : ''}
-    <div id="library-results">${libraryRows(db.routines, state)}</div></div>`;
+    ${libraryRows(db.routines, state)}</div>`;
 }
 
 function secondaryHeader(back, title, end = '') {
@@ -89,9 +84,8 @@ function lastDelay(item, settings) {
   return item.overrides.delay ?? settings.delay;
 }
 
-export function details(routine, db) {
+export function details(routine) {
   const stats = routineStats(routine);
-  const category = db.categories.find((c) => c.id === routine.category);
   return `<div class="page details">
     ${secondaryHeader('library', 'Routine details', iconButton('routine-menu', 'Routine options', 'more', dataId(routine.id)))}
     <section class="detail-hero" ${accent(routine.color)}>
@@ -102,7 +96,7 @@ export function details(routine, db) {
       <h2>${esc(routine.name)}</h2>
       <div class="hero-meta"><span>${icon('timer', 16)} ${lengthText(stats.duration)}</span>
         <span>${stats.count} ${stats.count === 1 ? 'activity' : 'activities'}</span>
-        ${category ? `<span>${icon('tag', 15)} ${esc(category.name)}</span>` : ''}</div>
+      </div>
     </section>
     <div class="section-heading"><h2>Activities</h2>${secondary('edit-routine', 'Edit', 'edit', dataId(routine.id))}</div>
     <ul class="summary-list">
@@ -143,7 +137,7 @@ function editorItem(item, parent, settings) {
     </div>` : ''}</div>`;
 }
 
-export function editor(draft, db, isNew, message) {
+export function editor(draft, isNew, message) {
   const stats = routineStats(draft);
   return `<div class="page editor">
     <header class="sub-header editor-header">${action('cancel-editor', 'Cancel', 'class="text-button"')}
@@ -152,7 +146,6 @@ export function editor(draft, db, isNew, message) {
       ${input('name', 'Routine name', draft.name, 100, 'e.g. Morning stretch')}
       <div class="field"><span>Icon</span>${icons(draft.icon)}</div>
       <div class="field"><span>Color</span>${swatches('color', draft.color)}</div>
-      ${options('category', 'Category', draft.category, [['', 'Uncategorized'], ...db.categories.map((c) => [c.id, c.name])])}
     </div>
     <div class="section-heading"><h2>Activities</h2><span class="muted">${stats.count ? lengthText(stats.duration) + ' total' : ''}</span></div>
     <div class="editor-items" data-reorder="activities">
@@ -188,36 +181,12 @@ export function timerSetup(timer, message) {
     </div></div>`;
 }
 
-export function history(historyEntries) {
-  const groups = new Map();
-  const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-  const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-  for (const entry of [...historyEntries].sort((a, b) => b.endedAt - a.endedAt)) {
-    const date = dateFormat.format(entry.endedAt);
-    if (!groups.has(date)) groups.set(date, []);
-    groups.get(date).push(entry);
-  }
-  return `<div class="page history">${heading('History')}
-    ${groups.size ? [...groups].map(([date, entries]) => `<section><h2 class="date-title">${esc(date)}</h2><div class="history-list">
-      ${entries.map((entry) => `<article class="history-row">${badge(entry.icon, entry.color)}
-        <span class="row-copy"><strong>${esc(entry.name)}</strong><small>${esc(timeFormat.format(entry.endedAt))} · ${lengthText(entry.elapsed / 1000)}</small></span>
-        <span class="history-status ${entry.result}">${entry.result === 'completed' ? 'Completed' : 'Ended early'}</span></article>`).join('')}</div></section>`).join('')
-      : emptyState('history', 'No routine history', 'Completed and early-ended routines will appear here.')}
-    </div>`;
-}
-
-const notificationLabels = { default: 'Permission not requested', denied: 'Blocked by your browser', granted: 'Allowed', unsupported: 'Unavailable on this device' };
-
 export function settings(db) {
   return `<div class="page settings">${heading('Settings')}
-    <div class="section-heading"><h2>Feedback</h2></div><div class="settings-list">
-      ${toolRow('notifications', 'Notifications', 'bell', notificationLabels[notificationStatus()])}
+    <div class="settings-list">
       <div class="setting-toggle"><span class="tool-icon">${icon('phone', 20)}</span>
       ${toggle('haptics', 'Interface haptics', db.settings.haptics, '<small>Subtle touch feedback where supported</small>')}</div>
       ${toolRow('sound-library', 'Sound library', 'sound', 'Preview built-in alerts')}
-    </div>
-    <div class="section-heading"><h2>Routines</h2></div><div class="settings-list">
-      ${toolRow('categories', 'Manage categories', 'tag', db.categories.length ? plural(db.categories.length, 'category').replace('categorys', 'categories') : 'Organize your routine library')}
     </div></div>`;
 }
 
@@ -286,17 +255,8 @@ export function completion(session) {
     <p class="completed-name">${esc(session.name)}</p>
     <div class="completion-stats"><div><span>Actual duration</span><strong>${lengthText(session.elapsed / 1000)}</strong></div>
       <div><span>Activities completed</span><strong>${session.completed.length}</strong></div></div>
-    <p class="history-confirm">${icon('history', 17)} ${session.historySaved ? 'Saved to history' : 'History could not be saved to device storage'}</p>
     <div class="button-row">${secondary('repeat-routine', 'Repeat routine', 'repeat')}${primary('completion-done', 'Done', 'check')}</div>
   </section></div>`;
-}
-
-export function categoryRows(categories) {
-  return `<div class="category-rows" data-reorder="categories">${categories.map((category) =>
-    `<div class="category-row" data-reorder-item ${dataId(category.id)}>${reorderHandle(`Move ${category.name}`)}
-      <span class="category-dot" ${accent(category.color)}></span><strong>${esc(category.name)}</strong>
-      ${iconButton('edit-category', `Edit ${category.name}`, 'edit', dataId(category.id))}
-      ${iconButton('delete-category', `Delete ${category.name}`, 'trash', dataId(category.id))}</div>`).join('')}</div>`;
 }
 
 export function soundRows() {
