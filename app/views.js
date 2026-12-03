@@ -1,13 +1,13 @@
-import { clock, lengthText, routineStats, SOUNDS } from './model.js';
+import { clock, lengthText, PREPARATION_SECONDS, routineStats, SOUNDS } from './model.js';
 import { action, accent, badge, dataId, durationControl, emptyState, esc, icon, iconButton, icons, input,
-  numberField, options, soundPicker, swatches, toggle, toolRow } from './components.js';
+  soundPicker, swatches, toggle, toolRow } from './components.js';
 
 const primary = (id, label, glyph = '', extra = '') => action(id, label,
   `class="button primary" ${extra}`, `${glyph ? icon(glyph, 19) : ''}${esc(label)}`);
 export const secondary = (id, label, glyph = '', extra = '') => action(id, label,
   `class="button secondary" ${extra}`, `${glyph ? icon(glyph, 18) : ''}${esc(label)}`);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const tabs = { routines: 'Routines', timer: 'Timer', settings: 'Settings' };
+const tabs = { routines: 'Routines', timer: 'Timer' };
 
 export function nav(tab) {
   return `<nav class="bottom-nav" aria-label="Main navigation"><div>${Object.entries(tabs).map(([id, label]) =>
@@ -16,7 +16,7 @@ export function nav(tab) {
 }
 
 function brand() {
-  return `<div class="brand"><span class="brand-mark">${icon('logo', 20)}</span><span>Routine Timer</span></div>`;
+  return `<div class="brand">${action('app-settings', 'Settings', 'class="icon-button settings-gear" title="Settings"', icon('settings', 19))}<span class="brand-mark">${icon('logo', 20)}</span><span>Routine Timer</span></div>`;
 }
 
 function heading(title, text = '', button = '') {
@@ -72,16 +72,11 @@ function secondaryHeader(back, title, end = '') {
   return `<header class="sub-header">${iconButton(back, 'Back', 'back')}<h1 tabindex="-1">${esc(title)}</h1><div class="header-end">${end}</div></header>`;
 }
 
-function activitySummary(activity, delay, showDelay) {
-  return `<li><div class="activity-summary"><span class="activity-dot" ${accent(activity.color)}></span>
+function activitySummary(activity, color, delay, showDelay) {
+  return `<li><div class="activity-summary"><span class="activity-dot" ${accent(color)}></span>
     <strong>${esc(activity.name)}</strong>${activity.notes ? `<span class="note-icon" aria-label="Has notes" title="Has notes">${icon('note', 17)}</span>` : ''}
     <span class="duration-text">${lengthText(activity.duration)}</span></div>
     ${showDelay && delay ? `<div class="phase-summary">${icon('timer', 14)} Transition <span>${lengthText(delay)}</span></div>` : ''}</li>`;
-}
-
-function lastDelay(item, settings) {
-  if (item.type === 'group') return lastDelay(item.items.at(-1), settings);
-  return item.overrides.delay ?? settings.delay;
 }
 
 export function details(routine) {
@@ -100,41 +95,23 @@ export function details(routine) {
     </section>
     <div class="section-heading"><h2>Activities</h2>${secondary('edit-routine', 'Edit', 'edit', dataId(routine.id))}</div>
     <ul class="summary-list">
-      ${routine.settings.preparation ? `<li class="phase-summary">${icon('timer', 16)} Preparation <span>${lengthText(routine.settings.preparation)}</span></li>` : ''}
-      ${routine.items.map((item, i) => {
-        const following = i < routine.items.length - 1 || routine.settings.repeat > 1;
-        if (item.type !== 'group') return activitySummary(item, lastDelay(item, routine.settings), following);
-        return `<li class="summary-group"><div>${icon('group', 18)} <strong>${esc(item.name)}</strong><span>×${item.repeat}</span></div><ul>
-          ${item.items.map((child, j) => activitySummary(child, lastDelay(child, routine.settings),
-            j < item.items.length - 1 || item.repeat > 1 || following)).join('')}</ul></li>`;
-      }).join('')}
-      ${routine.settings.repeat > 1 ? `<li class="phase-summary">${icon('repeat', 16)} Whole routine <span>${routine.settings.repeat} rounds</span></li>` : ''}
+      <li class="phase-summary">${icon('timer', 16)} Preparation <span>${lengthText(PREPARATION_SECONDS)}</span></li>
+      ${routine.items.map((activity, index) => activitySummary(activity, routine.color, routine.settings.delay,
+        index < routine.items.length - 1)).join('')}
     </ul>
     <div class="sticky-actions">${primary('start-routine', 'Start routine', 'play', dataId(routine.id))}</div>
     </div>`;
 }
 
-function groupDuration(group, settings) {
-  if (!group.items.length) return 0;
-  const duration = group.items.reduce((sum, activity) => sum + activity.duration + lastDelay(activity, settings), 0);
-  return duration * group.repeat - lastDelay(group, settings);
-}
-
-function editorItem(item, parent, settings) {
-  const label = item.type === 'group' ? 'Edit repeat group' : `Edit ${item.name}`;
-  const editAction = item.type === 'group' ? 'edit-group' : 'edit-activity';
-  const body = item.type === 'group'
-    ? `<span class="tool-icon">${icon('group', 18)}</span><span class="row-copy"><strong>${esc(item.name)}</strong><small>${item.repeat} repeats · ${lengthText(groupDuration(item, settings))}</small></span>`
-    : `<span class="activity-dot" ${accent(item.color)}></span><span class="row-copy"><strong>${esc(item.name)}</strong><small>${lengthText(item.duration)}${item.notes ? ' · Notes' : ''}</small></span>`;
-  return `<div class="${item.type === 'group' ? 'editor-group' : 'editor-item'}" data-reorder-item ${dataId(item.id)}>
-    <div class="editor-row">${reorderHandle(`Move ${item.name}`)}
-      ${action(editAction, label, `class="row-open" ${dataId(item.id)} data-parent="${esc(parent)}"`, body + icon('edit', 15))}
-      ${iconButton('item-menu', `Options for ${item.name}`, 'more', `${dataId(item.id)} data-parent="${esc(parent)}"`)}
-    </div>
-    ${item.type === 'group' ? `<div class="group-children" data-reorder="activities" data-parent="${esc(item.id)}">
-      ${item.items.map((child) => editorItem(child, item.id, settings)).join('')}
-      ${secondary('edit-activity', 'Add activity to group', 'plus', `data-parent="${esc(item.id)}"`)}
-    </div>` : ''}</div>`;
+function editorItem(activity, color) {
+  const id = dataId(activity.id);
+  const body = `<span class="activity-dot" ${accent(color)}></span><span class="row-copy">
+    <strong>${esc(activity.name)}</strong><small>${lengthText(activity.duration)}${activity.notes ? ' · Notes' : ''}</small></span>`;
+  return `<div class="editor-item" data-reorder-item ${id}>
+    <div class="editor-row">${reorderHandle(`Move ${activity.name}`)}
+      ${action('edit-activity', `Edit ${activity.name}`, `class="row-open" ${id}`, body + icon('edit', 15))}
+      ${iconButton('item-menu', `Options for ${activity.name}`, 'more', id)}
+    </div></div>`;
 }
 
 export function editor(draft, isNew, message) {
@@ -149,16 +126,15 @@ export function editor(draft, isNew, message) {
     </div>
     <div class="section-heading"><h2>Activities</h2><span class="muted">${stats.count ? lengthText(stats.duration) + ' total' : ''}</span></div>
     <div class="editor-items" data-reorder="activities">
-      ${draft.items.map((item) => editorItem(item, '', draft.settings)).join('')}
+      ${draft.items.map((item) => editorItem(item, draft.color)).join('')}
     </div>
-    <div class="button-row editor-add">${secondary('edit-activity', 'Add activity', 'plus')}${secondary('edit-group', 'Add group', 'group')}</div>
-    ${toolRow('routine-settings', 'Routine settings', 'settings', `${draft.settings.repeat} ${draft.settings.repeat === 1 ? 'round' : 'rounds'} · ${draft.settings.mode === 'auto' ? 'Automatic' : 'Manual'} progression`)}
+    <div class="button-row editor-add">${secondary('edit-activity', 'Add activity', 'plus')}</div>
+    ${toolRow('routine-settings', 'Routine settings', 'settings')}
     <p class="error" role="status" id="editor-error">${esc(message)}</p>
     </div>`;
 }
 
 export function timerSetup(timer, message) {
-  const repeat = timer.repeat === 'fixed' ? numberField('count', 'Total countdowns', timer.count) : '';
   const favorites = timer.favorites.map((duration) => action('start-favorite', lengthText(duration),
     `class="chip duration-chip" ${dataId(duration)}`, `${icon('play', 14)}${lengthText(duration)}`)).join('');
   return `<div class="page timer-setup">
@@ -176,13 +152,11 @@ export function timerSetup(timer, message) {
       ${soundPicker('sound', timer.sound)}
       ${toggle('vibration', 'Vibration', timer.vibration)}
       ${toggle('silent', 'Silent mode', timer.silent)}
-      ${options('repeat', 'Repeat', timer.repeat, [['off', 'Off'], ['fixed', 'Fixed number'], ['forever', 'Indefinitely']])}
-      ${repeat}
     </div></div>`;
 }
 
 export function settings(db) {
-  return `<div class="page settings">${heading('Settings')}
+  return `<div class="page settings">${secondaryHeader('close-settings', 'Settings')}
     <div class="settings-list">
       <div class="setting-toggle"><span class="tool-icon">${icon('phone', 20)}</span>
       ${toggle('haptics', 'Interface haptics', db.settings.haptics, '<small>Subtle touch feedback where supported</small>')}</div>
@@ -210,40 +184,34 @@ export function active(engine, colorOf) {
   const routine = s.kind === 'routine';
   const activity = engine.activity;
   const next = s.phase === 'preparation' ? activity : engine.next;
-  const waiting = s.phase === 'waiting';
+  const preparation = s.phase === 'preparation';
   const done = s.status === 'done';
   const paused = s.status === 'paused';
   const title = routine ? s.name : 'Timer';
   const currentTitle = s.phase === 'preparation' ? 'Get ready' : s.phase === 'transition' ? 'Transition' : activity?.name ?? '';
-  const color = colorOf(routine ? activity?.color ?? s.color : 'teal');
-  const round = routine ? (s.settings.repeat > 1 ? `Round ${activity.round} of ${s.settings.repeat}` : '')
-    : s.settings.repeat === 'forever' ? `Round ${s.round}` : s.settings.repeat === 'fixed' ? `Round ${s.round} of ${s.settings.count}` : '';
-  const group = routine && activity.groupTotal > 1 ? `${activity.groupName} ${activity.groupRound}/${activity.groupTotal}` : '';
+  const color = colorOf(routine ? s.color : 'teal');
   const nextCard = next ? `<div class="next-card"><span class="next-icon">${icon('next', 18)}</span><span class="row-copy">
     <small>Up next</small><strong>${esc(next.name)}</strong></span><span>${lengthText(next.duration)}</span></div>` : '';
   return `<div class="page active-page" style="--accent:${color}">
     <header class="active-header"><span class="brand-mark">${icon('logo', 19)}</span><h1 tabindex="-1">${esc(title)}</h1>
       ${!done ? action('end-confirm', 'End', 'class="text-button end-button"') : '<span></span>'}</header>
-    ${routine ? `<div class="routine-progress"><div class="progress-meta"><span>Activity ${s.index + 1} of ${s.plan.length}</span>
-      ${round ? `<span>${esc(round)}</span>` : ''}${group ? `<span>${esc(group)}</span>` : ''}</div>
-      <div class="progress-track" id="progress" role="progressbar" aria-label="Overall progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div></div>` : round ? `<p class="timer-round">${round}</p>` : ''}
+    ${routine ? `<div class="routine-progress"><div class="progress-meta"><span>Activity ${s.index + 1} of ${s.plan.length}</span></div>
+      <div class="progress-track" id="progress" role="progressbar" aria-label="Overall progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div></div>` : ''}
     ${s.recovered ? `<div class="recovery" role="status">${icon('info', 20)}<div><strong>Session recovered</strong><span>Resume when you’re ready, or end the session.</span></div></div>` : ''}
-    ${routine && !waiting ? `<div class="current-activity"><h2>${esc(currentTitle)}</h2>
+    ${routine ? `<div class="current-activity"><h2>${esc(currentTitle)}</h2>
       ${s.phase === 'activity' && activity.notes ? `<p class="active-notes" tabindex="0">${esc(activity.notes)}</p>` : ''}</div>` : ''}
-    ${waiting ? `<div class="waiting-card"><span class="complete-icon">${icon('check', 33)}</span><h2>Activity complete</h2>
-      <p>${esc(activity.name)}</p>${paused ? '<span class="status-token">Paused</span>' : ''}</div>` : liquid(s, color)}
+    ${liquid(s, color)}
     <div class="session-metrics"><div><span>Elapsed</span><strong id="elapsed">${clock(s.elapsed / 1000)}</strong></div>
       ${routine ? '<div><span>Total remaining</span><strong id="total-remaining">00:00</strong></div>' : ''}</div>
     ${done ? `<div class="full-action">${primary('dismiss-timer', 'Dismiss')}</div>` : s.recovered ? `<div class="full-action">${primary('play-toggle', 'Resume', 'play')}</div>${nextCard}` : `
       <div class="playback" aria-label="Playback controls">
-        ${!waiting ? control('minus', 'Subtract 10 seconds', null, 'quick', false, '−10s') : ''}
+        ${!preparation ? control('minus', 'Subtract 10 seconds', null, 'quick', false, '−10s') : ''}
         ${routine ? control('previous', 'Previous activity', 'previous', 'skip', s.phase === 'preparation' || (s.index === 0 && s.phase === 'activity')) : ''}
         ${control('play-toggle', paused ? 'Resume' : 'Pause', paused ? 'play' : 'pause', 'main-control')}
-        ${routine ? control('next', 'Next activity', 'next', 'skip', s.phase === 'waiting' || (s.phase !== 'preparation' && !next)) : ''}
-        ${!waiting ? control('plus', 'Add 10 seconds', null, 'quick', false, '+10s') : ''}
+        ${routine ? control('next', 'Next activity', 'next', 'skip', !preparation && !next) : ''}
+        ${!preparation ? control('plus', 'Add 10 seconds', null, 'quick', false, '+10s') : ''}
       </div>
       ${nextCard}
-      ${waiting ? `<div class="full-action">${primary('confirm-next', 'Start next activity', 'play', paused ? 'disabled' : '')}</div>` : ''}
       <div class="more-bar">${routine ? secondary('more-controls', 'More controls', 'more') :
         secondary('restart', 'Restart', 'repeat') + secondary('adjust', 'Adjust time', 'timer')}</div>`}
     </div>`;

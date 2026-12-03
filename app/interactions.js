@@ -25,9 +25,6 @@ export function mountWheels(root, onChange = () => {}) {
       if (wheel.clientHeight) select(value, true);
     };
     align();
-    // Wheels inside a collapsed advanced section need their initial position when expanded.
-    wheel.closest('details')?.addEventListener('toggle', align);
-    wheel.addEventListener('wheel-align', align);
     wheel.addEventListener('scroll', () => {
       if (!wheel.clientHeight) return;
       select(position());
@@ -66,7 +63,6 @@ export function captureForm(form) {
     value: (key) => String(data.get(key) ?? ''),
     checked: (key) => data.has(key),
     number: (key) => Number(data.get(key)),
-    list: (key) => data.getAll(key).map(Number),
   };
 }
 
@@ -78,7 +74,7 @@ export function move(items, index, target) {
 export function enableReordering(root, onMove) {
   let drag;
   const children = (list) => [...list.children].filter((node) => node.hasAttribute('data-reorder-item'));
-  const apply = (list, item, target) => onMove(list.dataset.reorder, list.dataset.parent, item.dataset.id, target);
+  const apply = (list, item, target) => onMove(list.dataset.reorder, item.dataset.id, target);
 
   root.addEventListener('pointerdown', (event) => {
     const handle = event.target.closest('[data-drag]');

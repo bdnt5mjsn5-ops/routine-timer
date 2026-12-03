@@ -1,5 +1,5 @@
-import { activityFrom, clock, colorOf, duplicateRoutine, integer, MAX_REPEAT, newActivity,
-  newGroup, newRoutine, routineFrom, uid, validateRoutine } from './model.js';
+import { activityFrom, clock, colorOf, duplicateRoutine, newActivity,
+  newRoutine, routineFrom, uid, validateRoutine } from './model.js';
 import { Countdown, routineSession, timerSession } from './engine.js';
 import { freshData, readData, saveData, STORE_KEY } from './storage.js';
 import { deliver, previewSound, setWakeLock, stopFeedback, unlockAudio, vibrate } from './feedback.js';
@@ -82,16 +82,16 @@ function render(resetScroll = false) {
   else if (remoteSession) content = `<div class="page remote-session"><h1 tabindex="-1">Session open in another tab</h1>
     <p>Continue in the tab with the active countdown.</p>${view.secondary('retry-recovery', 'Check again', 'repeat')}</div>`;
   else if (result) content = view.completion(result);
+  else if (page === 'settings') content = view.settings(db);
   else if (page === 'editor') content = view.editor(draft, isNew, editorError);
   else if (page === 'details' && detail) content = view.details(detail);
   else if (tab === 'timer') content = view.timerSetup(db.timer, timerError);
-  else if (tab === 'settings') content = view.settings(db);
   else content = view.library(db, library);
 
   syncDraftGuard();
   syncPolling();
   app.innerHTML = content;
-  nav.innerHTML = !engine && !remoteSession && !result && page !== 'editor' ? view.nav(tab) : '';
+  nav.innerHTML = !engine && !remoteSession && !result && page !== 'editor' && page !== 'settings' ? view.nav(tab) : '';
   document.body.classList.toggle('with-nav', Boolean(nav.innerHTML));
   document.body.classList.toggle('session', Boolean(engine || result));
   mountWheels(app, (key) => {
@@ -208,23 +208,13 @@ function openEditor(routine) {
   render(true);
 }
 
-function itemsIn(parent) {
-  return parent ? draft?.items.find((item) => item.type === 'group' && item.id === parent)?.items : draft?.items;
-}
-
-function itemEdit(parent, id, index) {
+function itemEdit(id, index) {
   const temporary = index !== undefined;
-  const items = temporary ? engine?.state.plan : itemsIn(parent);
-  const activity = temporary ? items?.[index] : items?.find((item) => item.id === id);
+  const activity = temporary ? engine?.state.plan[index] : draft.items.find((item) => item.id === id);
   if (temporary && (!activity || index < engine.firstUpcoming)) return;
   openSheet(temporary ? 'Edit upcoming activity' : activity ? 'Edit activity' : 'New activity',
-    sheets.activityForm(activity ?? newActivity(draft?.color), temporary, !activity),
-    { kind: 'activity', parent, id, index, temporary });
-}
-
-function groupEdit(id) {
-  const selected = draft.items.find((item) => item.type === 'group' && item.id === id);
-  openSheet(selected ? 'Edit repeat group' : 'New repeat group', sheets.groupForm(selected ?? newGroup()), { id });
+    sheets.activityForm(activity ?? newActivity(), temporary, !activity),
+    { kind: 'activity', id, index, temporary });
 }
 
 function addOrReplace(items, next, oldId) {
@@ -375,7 +365,7 @@ function startTimer(duration) {
 }
 
 function signature(state) {
-  return [state.status, state.phase, state.index, state.round, state.recovered].join('/');
+  return [state.status, state.phase, state.index, state.recovered].join('/');
 }
 
 function finishSession(reason) {
@@ -421,8 +411,6 @@ function advance(operation, value, audio = true) {
       notify('This activity has already started.');
     } else if (sheetContext?.kind === 'upcoming' && (previousIndex !== s.index || beforePhase !== s.phase)) {
       openSheet('Edit upcoming activities', sheets.activityPicker(engine, true), { kind: 'upcoming' });
-    } else if (sheetContext?.kind === 'adjust' && s.phase === 'waiting') {
-      closeSheet(false);
     }
     render();
     if (s.phase !== beforePhase || previousIndex !== s.index) {
@@ -457,14 +445,12 @@ function duplicateItem(item) {
   const copy = structuredClone(item);
   copy.id = uid();
   copy.name = copy.name.slice(0, 95) + ' copy';
-  if (copy.items) copy.items.forEach((activity) => { activity.id = uid(); });
   return copy;
 }
 
 function pendingSound(button) {
   if (button.dataset.id) return button.dataset.id;
-  const value = button.closest('.sound-field')?.querySelector('select')?.value;
-  return value === 'inherit' ? (sheetContext?.temporary ? engine?.state.settings.sound : draft?.settings.sound) : value;
+  return button.closest('.sound-field')?.querySelector('select')?.value;
 }
 
 function canUse(id) {
@@ -472,12 +458,17 @@ function canUse(id) {
   if (!engine || engine.state.status === 'done') return true;
   const lockActions = ['end-confirm', 'confirm-sheet', 'close-sheet', 'play-toggle'];
   if (engine.state.recovered) return lockActions.includes(id);
-  return lockActions.includes(id) || ['minus', 'plus', 'previous', 'next', 'confirm-next', 'more-controls', 'restart',
-    'restart-routine', 'jump', 'jump-to', 'upcoming', 'edit-upcoming', 'adjust', 'preview-sound'].includes(id);
+  return lockActions.includes(id) || ['minus', 'plus', 'previous', 'next', 'more-controls', 'restart',
+    'restart-routine', 'jump', 'jump-to', 'upcoming', 'edit-upcoming', 'adjust'].includes(id);
 }
 
 const handlers = {
   tab: (_, id) => goRoot(id),
+  'app-settings': () => { page = 'settings'; render(true); },
+  'close-settings': () => {
+    goRoot();
+    app.querySelector('[data-action="app-settings"]')?.focus({ preventScroll: true });
+  },
   library: () => goRoot('routines'),
   details: (_, id) => openDetails(id),
   'new-routine': () => openEditor(),
@@ -510,6 +501,7 @@ const handlers = {
     }
   },
   'routine-menu': (_, id) => openSheet('Routine options', `<div class="sheet-list">
+    ${toolRow('routine-settings', 'Routine settings', 'settings', '', dataId(id))}
     ${toolRow('duplicate-routine', 'Duplicate routine', 'copy', '', dataId(id))}
     ${toolRow('delete-routine', 'Delete routine', 'trash', '', dataId(id))}</div>`),
   'duplicate-routine': (_, id) => {
@@ -525,23 +517,17 @@ const handlers = {
     persist();
     goRoot('routines');
   }),
-  'edit-activity': (button, id) => itemEdit(button.dataset.parent, id),
-  'edit-group': (_, id) => groupEdit(id),
-  'routine-settings': () => openSheet('Routine settings', sheets.routineSettingsForm(draft.settings)),
-  'item-menu': (button, id) => {
-    const parent = button.dataset.parent || '';
-    const item = itemsIn(parent)?.find((entry) => entry.id === id);
-    if (!item) return;
-    const group = item.type === 'group';
-    openSheet(group ? 'Group options' : 'Activity options', `<div class="sheet-list">
-      ${toolRow('duplicate-item', group ? 'Duplicate group' : 'Duplicate activity', 'copy')}
-      ${toolRow('delete-item', group ? 'Delete group' : 'Delete activity', 'trash')}</div>`, { parent, id });
+  'edit-activity': (_, id) => itemEdit(id),
+  'routine-settings': (_, id) => {
+    const routine = id ? db.routines.find((entry) => entry.id === id) : draft;
+    if (routine) openSheet('Routine settings', sheets.routineSettingsForm(routine.settings, Boolean(id)), { id });
   },
+  'item-menu': (_, id) => openSheet('Activity options', `<div class="sheet-list">
+    ${toolRow('duplicate-item', 'Duplicate activity', 'copy')}
+    ${toolRow('delete-item', 'Delete activity', 'trash')}</div>`, { id }),
   'duplicate-item': () => {
-    const { parent, id } = sheetContext;
-    const items = itemsIn(parent);
-    const index = items.findIndex((item) => item.id === id);
-    items.splice(index + 1, 0, duplicateItem(items[index]));
+    const index = draft.items.findIndex((item) => item.id === sheetContext.id);
+    if (index >= 0) draft.items.splice(index + 1, 0, duplicateItem(draft.items[index]));
     closeSheet(); render();
   },
   'delete-item': () => removeItem(),
@@ -575,15 +561,14 @@ const handlers = {
   plus: () => advance('adjust', 10),
   previous: () => advance('previous'),
   next: () => advance('next'),
-  'confirm-next': () => advance('confirm'),
   'more-controls': () => openSheet('More controls', sheets.moreControls(engine)),
   restart: () => { closeSheet(); advance('restart'); },
   'restart-routine': () => { closeSheet(); advance('restart-routine'); },
   jump: () => openSheet('Jump to activity', sheets.activityPicker(engine, false)),
   'jump-to': (_, id) => { closeSheet(); advance('jump', Number(id)); },
   upcoming: () => openSheet('Edit upcoming activities', sheets.activityPicker(engine, true), { kind: 'upcoming' }),
-  'edit-upcoming': (_, id) => itemEdit('', '', Number(id)),
-  adjust: () => openSheet('Adjust time', sheets.adjustSheet(), { kind: 'adjust' }),
+  'edit-upcoming': (_, id) => itemEdit(undefined, Number(id)),
+  adjust: () => openSheet('Adjust time', sheets.adjustSheet()),
   'end-confirm': () => confirm(engine.state.kind === 'routine' ? 'End routine?' : 'End timer?',
     'This will stop the current session.', 'End session', () => {
       advance();
@@ -597,8 +582,8 @@ const handlers = {
 };
 
 function removeItem() {
-  const { parent, id } = sheetContext;
-  const items = itemsIn(parent);
+  const { id } = sheetContext;
+  const items = draft.items;
   const index = items.findIndex((item) => item.id === id);
   if (index >= 0) items.splice(index, 1);
   closeSheet(); render();
@@ -616,17 +601,6 @@ document.addEventListener('click', (event) => {
 sheet.addEventListener('cancel', (event) => { event.preventDefault(); closeSheet(); });
 sheet.addEventListener('click', (event) => { if (event.target === sheet) closeSheet(); });
 
-function activityOverrides(form, values) {
-  const overrides = {};
-  for (const key of ['mode', 'sound', 'voice']) if (values.value(key) !== 'inherit') overrides[key] = values.value(key);
-  for (const key of ['vibration', 'speech', 'announceActivity']) {
-    if (values.value(key) !== 'inherit') overrides[key] = values.value(key) === 'on';
-  }
-  if (values.checked('useDelay')) overrides.delay = durationValue(form, 'delay');
-  if (values.checked('useCues')) overrides.cues = values.list('cues');
-  return overrides;
-}
-
 sheet.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.target;
@@ -642,30 +616,25 @@ sheet.addEventListener('submit', (event) => {
         return;
       }
       if (context.temporary && (!engine || engine.state.recovered)) return;
-      const items = context.temporary ? engine.state.plan : itemsIn(context.parent);
+      const items = context.temporary ? engine.state.plan : draft.items;
       const old = context.temporary ? items[context.index] : items.find((a) => a.id === context.id);
-      const activity = activityFrom({ ...old, name: label, duration, notes: values.value('notes'),
-        color: values.value('color') || values.value('customColor'), overrides: activityOverrides(form, values) });
+      const activity = activityFrom({ ...old, name: label, duration, notes: values.value('notes') });
       closeSheet();
       if (context.temporary) advance('edit', { index: context.index, activity });
       else { addOrReplace(items, activity, context.id); render(); }
       break;
     }
-    case 'group': {
-      if (!label) { formError('Give the group a name.'); return; }
-      const old = draft.items.find((i) => i.id === context.id);
-      addOrReplace(draft.items, { ...(old ?? newGroup()), name: label, repeat: values.number('repeat') }, context.id);
+    case 'routine-settings': {
+      const routine = context.id ? db.routines.find((entry) => entry.id === context.id) : draft;
+      if (!routine) return;
+      routine.settings = { delay: durationValue(form, 'delay'), sound: values.value('sound'),
+        vibration: values.checked('vibration'), silent: values.checked('silent'), speech: values.checked('speech'),
+        voice: values.value('voice'), announceActivity: values.checked('announceActivity'),
+        announceCompletion: values.checked('announceCompletion') };
+      if (context.id) persist();
       closeSheet(); render();
       break;
     }
-    case 'routine-settings':
-      draft.settings = { repeat: values.number('repeat'), preparation: durationValue(form, 'preparation'),
-        delay: durationValue(form, 'delay'), mode: values.value('mode'), sound: values.value('sound'),
-        vibration: values.checked('vibration'), silent: values.checked('silent'), speech: values.checked('speech'),
-        voice: values.value('voice'), announceActivity: values.checked('announceActivity'),
-        announceCompletion: values.checked('announceCompletion'), cues: values.list('cues') };
-      closeSheet(); render();
-      break;
     case 'adjust':
       if (!engine || engine.state.recovered) return;
       closeSheet();
@@ -691,16 +660,13 @@ app.addEventListener('change', (event) => {
     syncDraftGuard();
     return;
   }
-  if (tab === 'settings' && input.name === 'haptics') {
+  if (page === 'settings' && input.name === 'haptics') {
     db.settings.haptics = input.checked;
     if (input.checked) vibrate(12);
     persist();
-  } else if (tab === 'timer' && !engine && ['sound', 'vibration', 'silent', 'repeat', 'count'].includes(input.name)) {
-    db.timer[input.name] = input.type === 'checkbox' ? input.checked :
-      input.name === 'count' ? integer(Number(input.value), 1, MAX_REPEAT, db.timer.count) : input.value;
-    if (input.name === 'count') input.value = db.timer.count;
+  } else if (page === 'root' && tab === 'timer' && !engine && ['sound', 'vibration', 'silent'].includes(input.name)) {
+    db.timer[input.name] = input.type === 'checkbox' ? input.checked : input.value;
     persist();
-    if (input.name === 'repeat') render();
   }
 });
 
@@ -717,17 +683,8 @@ function markCustomColor(input) {
 }
 
 app.addEventListener('change', (event) => markCustomColor(event.target));
-sheet.addEventListener('change', (event) => {
-  const input = event.target;
-  markCustomColor(input);
-  if (!['useDelay', 'useCues'].includes(input.name)) return;
-  const container = sheet.querySelector(`[data-conditional="${input.name}"]`);
-  container.hidden = !input.checked;
-  for (const wheel of container.querySelectorAll('.wheel')) wheel.dispatchEvent(new Event('wheel-align'));
-});
-
-function onMove(scope, parent, id, target) {
-  const items = scope === 'library' ? db.routines : itemsIn(parent);
+function onMove(scope, id, target) {
+  const items = scope === 'library' ? db.routines : draft?.items;
   if (!items) return;
   move(items, items.findIndex((item) => item.id === id), target);
   if (scope === 'activities') return render();
@@ -735,7 +692,6 @@ function onMove(scope, parent, id, target) {
   render();
 }
 enableReordering(app, onMove);
-enableReordering(sheet, onMove);
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') interrupt();

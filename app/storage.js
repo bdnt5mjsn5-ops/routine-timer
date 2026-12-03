@@ -1,38 +1,9 @@
-import { activityFrom, colorKey, ICONS, integer, MAX_DURATION, MAX_OCCURRENCES, MAX_REPEAT,
-  routineFrom, timerFrom, validateRoutine } from './model.js';
+import { activityFrom, colorKey, ICONS, integer, MAX_ACTIVITIES, MAX_DURATION,
+  routineFrom, routineSettingsFrom, timerFrom, validateRoutine } from './model.js';
 
 export const STORE_KEY = 'routine-timer:data';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 const MAX_MS = MAX_DURATION * 1000;
-const packedPlans = new WeakMap();
-
-function packPlan(plan) {
-  if (packedPlans.has(plan)) return packedPlans.get(plan);
-  const entries = [];
-  const lookup = new Map();
-  const occurrences = plan.map(({ round, groupRound, groupTotal, groupName, ...activity }) => {
-    const key = JSON.stringify(activity);
-    if (!lookup.has(key)) {
-      lookup.set(key, entries.length);
-      entries.push(activity);
-    }
-    return [lookup.get(key), round, groupRound, groupTotal, groupName];
-  });
-  const packed = { entries, occurrences };
-  packedPlans.set(plan, packed);
-  return packed;
-}
-
-function unpackPlan(plan) {
-  if (Array.isArray(plan)) return plan;
-  if (!Array.isArray(plan?.entries) || !Array.isArray(plan?.occurrences) ||
-    plan.entries.length > MAX_OCCURRENCES || plan.occurrences.length > MAX_OCCURRENCES) return [];
-  return plan.occurrences.map((values) => {
-    const [index, round, groupRound, groupTotal, groupName] = Array.isArray(values) ? values : [];
-    const entry = Number.isInteger(index) && index >= 0 ? plan.entries[index] : null;
-    return { ...entry, round, groupRound, groupTotal, groupName };
-  });
-}
 
 export function freshData() {
   return { version: SCHEMA_VERSION, routines: [], timer: timerFrom(),
@@ -44,65 +15,92 @@ const time = (value) => typeof value === 'number' && Number.isFinite(value) && v
 const validId = (value) => typeof value === 'string' && value.length > 0 && value.length <= 128;
 const name = (value) => typeof value === 'string' && value.trim() && value.length <= 100;
 
-export function restoreActive(s) {
+function validPlan(plan) {
+  return Array.isArray(plan) && plan.length > 0 && plan.length <= MAX_ACTIVITIES &&
+    plan.every((activity) => validId(activity?.id) && name(activity.name) && integer(activity.duration, 1, MAX_DURATION, 0));
+}
+
+function restoreActive(s) {
   if (!s || !validId(s.id) || !['running', 'paused'].includes(s.status) ||
-    !['activity', 'preparation', 'transition', 'waiting'].includes(s.phase) ||
     ![s.remaining, s.originalMs, s.elapsed, s.phaseElapsed].every(time) || s.remaining > MAX_MS ||
     s.originalMs > MAX_MS || !s.settings || typeof s.settings !== 'object') return null;
-  const restored = { ...s, status: 'paused', recovered: true };
-  if (s.kind === 'timer' && s.phase === 'activity' && s.originalMs >= 1000 &&
-    integer(s.round, 1, Number.MAX_SAFE_INTEGER, 0) && s.index === 0) {
-    const settings = timerFrom(s.settings);
-    if (settings.repeat !== 'forever' && s.round > (settings.repeat === 'fixed' ? settings.count : 1)) return null;
-    return { ...restored, completed: [], settings };
+
+  const restored = {
+    id: s.id, kind: s.kind, phase: s.phase, status: 'paused', recovered: true, owner: s.owner,
+    remaining: s.remaining, originalMs: s.originalMs, elapsed: s.elapsed, phaseElapsed: s.phaseElapsed,
+  };
+  if (s.kind === 'timer' && s.phase === 'activity' && s.originalMs >= 1000) {
+    return { ...restored, settings: timerFrom(s.settings) };
   }
-  if (s.kind !== 'routine') return null;
-  s = { ...s, plan: unpackPlan(s.plan) };
-  if (!validId(s.routineId) || !name(s.name) ||
-    !s.plan.length || s.plan.length > MAX_OCCURRENCES || integer(s.index, 0, s.plan.length - 1, -1) === -1 ||
-    !s.plan[s.index] || (['transition', 'waiting'].includes(s.phase) && !s.plan[s.index + 1]) ||
-    (s.phase === 'preparation' && s.index !== 0) ||
-    (s.phase === 'waiting' ? s.originalMs !== 0 || s.remaining !== 0 : s.originalMs < 1000)) return null;
-  if (s.plan.some((a) => !name(a?.name) || !integer(a.duration, 1, MAX_DURATION, 0))) return null;
-  return { ...restored,
+  if (s.kind !== 'routine' || !validId(s.routineId) || !name(s.name) || !validPlan(s.plan) ||
+    integer(s.index, 0, s.plan.length - 1, -1) === -1 || !['activity', 'preparation', 'transition'].includes(s.phase) ||
+    (s.phase === 'preparation' && s.index !== 0) || (s.phase !== 'transition' && s.originalMs < 1000)) return null;
+
+  return { ...restored, routineId: s.routineId, name: s.name,
     icon: Object.hasOwn(ICONS, s.icon) ? s.icon : 'spark', color: colorKey(s.color),
-    settings: routineFrom({ settings: s.settings }).settings,
+    settings: routineSettingsFrom(s.settings),
+    index: s.index, plan: s.plan.map(activityFrom),
     completed: [...new Set(list(s.completed).filter((index) => Number.isInteger(index) && index >= 0 && index < s.plan.length))],
-    plan: s.plan.map((a) => ({
-      ...activityFrom(a), round: integer(a.round, 1, MAX_REPEAT, 1), groupRound: integer(a.groupRound, 0, MAX_REPEAT, 0),
-      groupTotal: integer(a.groupTotal, 0, MAX_REPEAT, 0), groupName: name(a.groupName) ? a.groupName : '',
-    })),
+  };
+}
+
+function legacyOccurrences(plan) {
+  if (Array.isArray(plan)) return plan;
+  if (!Array.isArray(plan?.entries) || !Array.isArray(plan?.occurrences) ||
+    plan.entries.length > MAX_ACTIVITIES || plan.occurrences.length > MAX_ACTIVITIES) return [];
+  return plan.occurrences.map((position) => Array.isArray(position) ? plan.entries[position[0]] : null);
+}
+
+function migrateCheckpoint(s) {
+  if (s?.kind !== 'routine') return restoreActive(s);
+  const occurrences = legacyOccurrences(s.plan);
+  if (!validPlan(occurrences) || !Number.isInteger(s.index) || !occurrences[s.index]) return null;
+  const current = occurrences[s.index];
+  const visited = new Map();
+  const future = new Map();
+  const completed = new Set(list(s.completed).map((index) => occurrences[index]?.id));
+  for (const [index, activity] of occurrences.entries()) {
+    // For an upcoming edit, prefer the earliest still-pending occurrence.
+    if (index <= s.index) visited.set(activity.id, activity);
+    else if (!visited.has(activity.id) && !future.has(activity.id)) future.set(activity.id, activity);
+  }
+  visited.delete(current.id);
+  const plan = [...visited.values(), current, ...future.values()];
+  const index = visited.size;
+  const checkpoint = { ...s, plan, index,
+    completed: plan.flatMap((activity, i) => completed.has(activity.id) ? [i] : []) };
+  if (s.phase === 'waiting') {
+    // The old activity already ended. Wait for explicit Resume, then use the
+    // routine delay before the next new activity without replaying that alert.
+    const delay = index + 1 < plan.length ? routineSettingsFrom(s.settings).delay * 1000 : 0;
+    Object.assign(checkpoint, { phase: 'transition', originalMs: delay, remaining: delay, phaseElapsed: 0 });
+  }
+  return restoreActive(checkpoint);
+}
+
+function normalizeData(value, legacy = false) {
+  const routines = list(value.routines).filter((routine) => validId(routine?.id)).map((routine) => {
+    const items = legacy ? list(routine.items).flatMap((item) => item?.type === 'group' ? list(item.items) : [item]) : routine.items;
+    return routineFrom({ ...routine, items });
+  }).filter((routine) => !validateRoutine(routine));
+  return {
+    version: SCHEMA_VERSION, routines,
+    timer: timerFrom(value.timer), settings: { haptics: value.settings?.haptics === true },
+    active: legacy ? migrateCheckpoint(value.active) : restoreActive(value.active),
   };
 }
 
 export function readData(storage) {
   const raw = storage.getItem(STORE_KEY);
   if (!raw) return freshData();
-  let value = JSON.parse(raw);
-  if (value?.version === 1) {
-    // Preserve raw routines and checkpoints during the one-time, atomic rewrite.
-    value = {
-      version: SCHEMA_VERSION,
-      routines: list(value.routines).map((routine) => {
-        if (!routine || typeof routine !== 'object') return routine;
-        const { category, ...saved } = routine;
-        return saved;
-      }),
-      timer: value.timer, settings: value.settings, active: value.active,
-    };
-    storage.setItem(STORE_KEY, JSON.stringify(value));
-  }
-  if (!value || value.version !== SCHEMA_VERSION) throw new Error('This version cannot read the saved data.');
-  const routines = list(value.routines).filter((r) => validId(r?.id)).map(routineFrom).filter((r) => !validateRoutine(r));
-  return {
-    version: SCHEMA_VERSION, routines,
-    timer: timerFrom(value.timer), settings: { haptics: value.settings?.haptics === true },
-    active: restoreActive(value.active),
-  };
+  const value = JSON.parse(raw);
+  const legacy = value?.version === 1 || value?.version === 2;
+  if (!legacy && value?.version !== SCHEMA_VERSION) throw new Error('This version cannot read the saved data.');
+  const data = normalizeData(value, legacy);
+  if (legacy) saveData(storage, data);
+  return data;
 }
 
 export function saveData(storage, data) {
-  const active = data.active;
-  const snapshot = active?.kind === 'routine' ? { ...active, plan: packPlan(active.plan) } : active;
-  storage.setItem(STORE_KEY, JSON.stringify({ ...data, active: snapshot }));
+  storage.setItem(STORE_KEY, JSON.stringify(data));
 }

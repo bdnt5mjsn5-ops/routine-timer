@@ -57,14 +57,10 @@ async function wheel(root, key, unit, value) {
   assert.equal(Number(await element.getAttribute('aria-valuenow')), value);
 }
 
-async function namedActivity(page, name, seconds, advanced) {
+async function namedActivity(page, name, seconds) {
   await sheet(page).getByLabel('Activity name', { exact: true }).fill(name);
   await wheel(sheet(page), 'activity-duration', 1, 0);
   await wheel(sheet(page), 'activity-duration', 2, seconds);
-  if (advanced) {
-    await sheet(page).getByText('Advanced settings').click();
-    await advanced(sheet(page));
-  }
   await button(sheet(page), 'Done').click();
 }
 
@@ -74,13 +70,17 @@ async function beginClock(page) {
   await page.clock.pauseAt(start);
 }
 
-test('mobile library, editing, repeat groups, settings and reorder', async () => {
+test('mobile editing, sorting, app navigation and direct routine settings', async () => {
   const { page, context, failures } = await browserPage();
   try {
     await heading(page, 'Your routines');
     await page.screenshot({ path: 'test-results/01-library-empty.png' });
+    assert.deepEqual(await page.getByRole('navigation').getByRole('button').allTextContents(), ['Routines', 'Timer']);
+    const gear = await button(page, 'Settings').boundingBox();
+    assert.ok(gear.x < 30 && gear.y < 50 && gear.width >= 44 && gear.height >= 44);
     await button(page, 'Settings').click();
-    assert.deepEqual(await page.getByRole('navigation').getByRole('button').allTextContents(), ['Routines', 'Timer', 'Settings']);
+    await heading(page, 'Settings');
+    assert.equal(await page.getByRole('navigation').count(), 0);
     assert.equal(await button(page, 'Manage categories').count(), 0);
     assert.equal(await button(page, 'Notifications').count(), 0);
     await page.getByRole('switch', { name: 'Interface haptics' }).check();
@@ -88,7 +88,8 @@ test('mobile library, editing, repeat groups, settings and reorder', async () =>
     await button(sheet(page), 'Preview Soft chime').click();
     await button(sheet(page), 'Close').click();
     assert.equal((await saved(page)).settings.haptics, true);
-    await button(page, 'Routines').click();
+    await button(page, 'Back').click();
+    await heading(page, 'Your routines');
     await button(page, 'Create routine').click();
     await page.getByLabel('Routine name').fill('Unsaved');
     await button(page, 'Cancel').click();
@@ -103,42 +104,51 @@ test('mobile library, editing, repeat groups, settings and reorder', async () =>
     assert.equal(await page.getByLabel('Category', { exact: true }).count(), 0);
     await button(page, 'Add activity').click();
     await sheet(page).getByLabel(/Notes/).fill('Keep shoulders relaxed.\nBreathe slowly.');
-    await namedActivity(page, 'Shoulder circles', 8, async (dialog) => {
-      await choose(dialog, 'Advance to next activity', 'manual');
-      await dialog.getByRole('switch', { name: 'Use a custom transition duration' }).check();
-      await wheel(dialog, 'delay', 2, 2);
-      await choose(dialog, 'Alert sound', 'none');
-    });
-    await button(page, 'Add group').click();
-    await sheet(page).getByLabel('Group name').fill('Mobility set');
-    await button(sheet(page), 'Done').click();
-    await button(page, 'Add activity to group').click();
+    assert.equal(await sheet(page).getByText('Advanced settings', { exact: true }).count(), 0);
+    assert.equal(await sheet(page).getByRole('group', { name: 'Color' }).count(), 0);
+    await page.screenshot({ path: 'test-results/06-edit-activity.png' });
+    await namedActivity(page, 'Shoulder circles', 8);
+    assert.equal(await button(page, 'Add group').count(), 0);
+    await button(page, 'Add activity').click();
     await namedActivity(page, 'Deep breathing', 3);
-    await button(page, 'Add activity to group').click();
+    await button(page, 'Add activity').click();
     await namedActivity(page, 'Neck stretch', 4);
-    const groupRows = page.locator('.group-children [data-reorder-item]');
-    await groupRows.nth(1).evaluate((row) => row.scrollIntoView({ block: 'center' }));
-    const drag = await groupRows.nth(1).locator('[data-drag]').boundingBox();
-    const target = await groupRows.nth(0).boundingBox();
+    const activityRows = page.locator('.editor-items [data-reorder-item]');
+    await activityRows.nth(2).evaluate((row) => row.scrollIntoView({ block: 'center' }));
+    const drag = await activityRows.nth(2).locator('[data-drag]').boundingBox();
+    const target = await activityRows.nth(1).boundingBox();
     await page.mouse.move(drag.x + drag.width / 2, drag.y + drag.height / 2);
     await page.mouse.down();
     await page.mouse.move(drag.x + drag.width / 2, target.y + 5, { steps: 8 });
     await page.mouse.up();
-    assert.match(await groupRows.nth(0).innerText(), /Neck stretch/);
+    assert.match(await activityRows.nth(1).innerText(), /Neck stretch/);
     await button(page, 'Options for Neck stretch').click();
     await button(sheet(page), 'Duplicate activity').click();
     await button(page, 'Options for Neck stretch copy').click();
     await button(sheet(page), 'Delete activity').click();
-    assert.equal(await groupRows.count(), 2);
+    assert.equal(await activityRows.count(), 3);
     await button(page, 'Routine settings').click();
-    await sheet(page).getByLabel('Routine rounds').fill('2');
-    await wheel(sheet(page), 'preparation', 2, 1);
+    await choose(sheet(page), 'Alert sound', 'pulse');
     await button(sheet(page), 'Done').click();
     await button(page, 'Save').click();
     await heading(page, 'Routine details');
-    assert.equal((await saved(page)).routines[0].settings.repeat, 2);
-    assert.equal((await saved(page)).routines[0].items[0].overrides.delay, 2);
-    assert.match(await page.locator('.summary-group').innerText(), /Neck stretch/);
+    assert.equal((await saved(page)).routines[0].settings.sound, 'pulse');
+    await button(page, 'Routine options').click();
+    assert.deepEqual(await sheet(page).locator('.tool-row').evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute('aria-label'))), ['Routine settings', 'Duplicate routine', 'Delete routine']);
+    await button(sheet(page), 'Routine settings').click();
+    for (const field of ['Routine rounds', 'Preparation', 'Advance to next activity', 'Speak remaining time']) {
+      assert.equal(await sheet(page).getByText(field, { exact: true }).count(), 0);
+    }
+    await wheel(sheet(page), 'delay', 2, 2);
+    await choose(sheet(page), 'Alert sound', 'bloom');
+    await page.screenshot({ path: 'test-results/07-direct-routine-settings.png' });
+    await button(sheet(page), 'Save').click();
+    await heading(page, 'Routine details');
+    assert.equal((await saved(page)).routines[0].settings.delay, 2);
+    assert.equal((await saved(page)).routines[0].settings.sound, 'bloom');
+    assert.deepEqual((await saved(page)).routines[0].items.map((activity) => activity.name),
+      ['Shoulder circles', 'Neck stretch', 'Deep breathing']);
     await page.screenshot({ path: 'test-results/02-routine-details.png', fullPage: true });
 
     await button(page, 'Add to favorites').click();
@@ -163,17 +173,20 @@ test('mobile library, editing, repeat groups, settings and reorder', async () =>
     await beginClock(page);
     await button(page, 'Start routine').click();
     await heading(page, 'Get ready');
-    await page.clock.runFor(1130);
+    assert.equal(await page.locator('#countdown').innerText(), '00:05');
+    assert.equal(await button(page, 'Add 10 seconds').count(), 0);
+    assert.equal(await button(page, 'Settings').count(), 0);
+    await page.clock.runFor(4900);
+    await heading(page, 'Get ready');
+    await page.clock.runFor(200);
     await heading(page, 'Shoulder circles');
-    await page.clock.runFor(8100);
-    await heading(page, 'Activity complete');
-    assert.equal(await page.getByRole('navigation').count(), 0);
-    await page.clock.runFor(2200);
-    await heading(page, 'Activity complete');
-    await button(page, 'Start next activity').click();
+    assert.match(await page.locator('#liquid').getAttribute('style'), /#d34d7a/);
+    await page.clock.runFor(8000);
     await heading(page, 'Transition');
+    assert.equal(await page.getByRole('navigation').count(), 0);
     await page.clock.runFor(2100);
     await heading(page, 'Neck stretch');
+    assert.match(await page.locator('#liquid').getAttribute('style'), /#d34d7a/);
     await page.screenshot({ path: 'test-results/03-active-routine.png', fullPage: true });
     await button(page, 'End').click();
     await button(sheet(page), 'End session').click();
@@ -192,7 +205,7 @@ test('mobile library, editing, repeat groups, settings and reorder', async () =>
   } finally { await context.close(); }
 });
 
-test('offline subdirectory load, exact paused recovery, temporary editing, migration and repeat', async () => {
+test('offline migration, exact paused recovery, temporary editing and manual replay', async () => {
   const { page, context, failures } = await browserPage({ viewport: { width: 320, height: 680 } });
   try {
     const original = 'A very long first activity name wraps on narrow screens even with a continuous word';
@@ -223,6 +236,8 @@ test('offline subdirectory load, exact paused recovery, temporary editing, migra
     assert.match(pwa.caches[0], /routine-timer:\/routine-timer\//);
     await beginClock(page);
     await button(page, 'Start routine').click();
+    await heading(page, 'Get ready');
+    await page.clock.runFor(5050);
     await heading(page, original);
     await page.clock.runFor(2100);
     await button(page, 'Pause').click();
@@ -240,10 +255,17 @@ test('offline subdirectory load, exact paused recovery, temporary editing, migra
     await page.evaluate(() => {
       const key = 'routine-timer:data';
       const stored = JSON.parse(localStorage.getItem(key));
-      stored.version = 1;
-      stored.routines[0].category = 'wellness';
-      stored.categories = [{ id: 'wellness', name: 'Wellness' }];
-      stored.history = [{ id: 'legacy-session' }];
+      stored.version = 2;
+      const routine = stored.routines[0];
+      const [first, second] = routine.items;
+      first.color = 'blue';
+      first.overrides = { mode: 'manual', sound: 'none' };
+      routine.settings.repeat = 2;
+      routine.items = [{ id: 'group', type: 'group', repeat: 3, items: [first, second] }];
+      routine.favorite = true;
+      stored.timer.favorites = [5, 42];
+      stored.timer.repeat = 'forever';
+      stored.active.plan = { entries: stored.active.plan, occurrences: [[0], [1], [0], [1]] };
       localStorage.setItem(key, JSON.stringify(stored));
     });
     await context.setOffline(true);
@@ -251,10 +273,17 @@ test('offline subdirectory load, exact paused recovery, temporary editing, migra
     await page.getByText('Session recovered', { exact: true }).waitFor();
     assert.equal(await page.locator('#countdown').innerText(), pausedClock);
     const migrated = await saved(page);
-    assert.equal(migrated.version, 2);
+    assert.equal(migrated.version, 3);
     assert.equal(Object.hasOwn(migrated, 'history'), false);
     assert.equal(Object.hasOwn(migrated, 'categories'), false);
-    assert.equal(Object.hasOwn(migrated.routines[0], 'category'), false);
+    assert.equal(migrated.routines[0].favorite, true);
+    assert.deepEqual(migrated.routines[0].items.map((activity) => activity.name), [original, 'Original follow-up']);
+    assert.equal(migrated.routines[0].items[0].notes, note);
+    assert.equal(Object.hasOwn(migrated.routines[0].items[0], 'overrides'), false);
+    assert.equal(Object.hasOwn(migrated.routines[0].items[0], 'color'), false);
+    assert.equal(Object.hasOwn(migrated.routines[0].settings, 'repeat'), false);
+    assert.deepEqual(migrated.timer.favorites, [5, 42]);
+    assert.equal(Object.hasOwn(migrated.timer, 'repeat'), false);
     assert.equal(await button(page, 'More controls').count(), 0);
     assert.equal(await page.getByRole('navigation').count(), 0);
     await page.screenshot({ path: 'test-results/04-recovered-320px.png', fullPage: true });
@@ -273,6 +302,8 @@ test('offline subdirectory load, exact paused recovery, temporary editing, migra
     assert.equal(await page.getByText(/saved to history/i).count(), 0);
     assert.equal((await saved(page)).active, null);
     await button(page, 'Repeat routine').click();
+    await heading(page, 'Get ready');
+    await page.clock.runFor(5050);
     await heading(page, original);
     await page.getByText('Original follow-up', { exact: true }).waitFor();
     await button(page, 'End').click();
@@ -286,7 +317,7 @@ test('offline subdirectory load, exact paused recovery, temporary editing, migra
   } finally { await context.close(); }
 });
 
-test('standalone favorites, current repeat, precise controls and unsupported capabilities', async () => {
+test('standalone favorites, single countdown, precise controls and unsupported capabilities', async () => {
   const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1 });
   await context.addInitScript(() => {
     for (const name of ['vibrate', 'wakeLock']) Object.defineProperty(navigator, name, { value: undefined });
@@ -305,15 +336,15 @@ test('standalone favorites, current repeat, precise controls and unsupported cap
     await wheel(page, 'timer', 1, 0);
     await wheel(page, 'timer', 2, 3);
     await button(page, 'Save duration as a favorite').click();
-    await choose(page, 'Repeat', 'fixed');
-    await page.getByLabel('Total countdowns').fill('2');
+    assert.equal(await page.getByLabel('Repeat', { exact: true }).count(), 0);
+    assert.equal(await page.getByLabel('Total countdowns').count(), 0);
     await page.getByRole('switch', { name: 'Vibration' }).check();
     await choose(page, 'Alert sound', 'bloom');
     await page.clock.runFor(4300);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: 'test-results/05-timer-setup.png', fullPage: true });
     await button(page, '3s').click();
-    await page.getByText('Round 1 of 2', { exact: true }).waitFor();
+    await page.locator('#countdown').waitFor();
     assert.equal((await saved(page)).active.originalMs, 3000);
     assert.equal((await saved(page)).active.settings.sound, 'bloom');
     await button(page, 'Add 10 seconds').click();
@@ -329,19 +360,21 @@ test('standalone favorites, current repeat, precise controls and unsupported cap
     assert.equal(await page.locator('#countdown').innerText(), '00:04');
     await button(page, 'Resume').click();
     await page.clock.runFor(4100);
-    await page.getByText('Round 2 of 2').waitFor();
-    await page.clock.runFor(3100);
     await page.getByText('Time is up', { exact: true }).waitFor();
-    await button(page, 'Dismiss').click();
-    await choose(page, 'Repeat', 'forever');
-    await button(page, '3s').click();
     await page.clock.runFor(10100);
-    await page.getByText('Round 4', { exact: true }).waitFor();
+    assert.equal(await page.locator('#countdown').innerText(), '00:00');
+    assert.equal((await saved(page)).active, null);
+    await button(page, 'Dismiss').click();
+    await button(page, '3s').click();
+    await page.locator('#countdown').waitFor();
     await button(page, 'End').click();
     await button(sheet(page), 'End session').click();
     assert.equal(Object.hasOwn(await saved(page), 'history'), false);
     await button(page, 'Settings').click();
     assert.equal(await button(page, 'Notifications').count(), 0);
+    await button(page, 'Back').click();
+    await heading(page, 'Timer');
+    assert.equal(await button(page, '3s').count(), 1);
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

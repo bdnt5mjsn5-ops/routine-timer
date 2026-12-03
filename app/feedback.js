@@ -1,3 +1,4 @@
+import { SPOKEN_CUE_SECONDS } from './model.js';
 import { lengthText } from './model.js';
 
 const melodies = {
@@ -114,10 +115,14 @@ export function deliver(events, state) {
   }
   const last = events.at(-1);
   if (last.rules.silent || !last.rules.speech) return;
-  if (last.type === 'cue') speak(last.cue <= 3 ? String(last.cue) : spokenDuration(last.cue) + ' remaining', last.rules.voice);
-  if (last.type === 'start' && last.rules.announceActivity) {
+  if (last.type === 'cue') speak(spokenDuration(last.cue) + ' remaining', last.rules.voice);
+  if (last.type === 'start') {
+    const seconds = last.originalMs / 1000;
+    const atCue = seconds === SPOKEN_CUE_SECONDS && state.remaining > last.originalMs - 850;
+    if (!last.rules.announceActivity && !atCue) return;
     const name = { preparation: 'Get ready', transition: 'Transition' }[last.phase] ?? last.activity.name;
-    speak(`${name}. ${spokenDuration(last.originalMs / 1000)}.`, last.rules.voice);
+    const duration = spokenDuration(seconds) + (atCue ? ' remaining' : '');
+    speak(last.rules.announceActivity ? `${name}. ${duration}.` : duration, last.rules.voice);
   }
 }
 

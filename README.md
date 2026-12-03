@@ -20,11 +20,11 @@ With Node.js 22 or later, use `npm run dev` for local development and `npm test`
 
 Run `npm run build` after changing any site asset. Commit the regenerated root `sw.js` with the change. The build also stages identical production files in `dist/` for testing. An installed service worker updates when the last tab running the previous version closes.
 
-## Using the three tabs
+## Using the app
 
-- **Routines** opens the library. Use the sort button for manual, alphabetical, and recent ordering. In the editor, use the drag handles to reorder rows and the row menus to duplicate or delete them. Open an activity to change its time, notes, color, or overrides.
-- **Timer** sets a standalone countdown. The heart saves the current duration. Tapping a saved duration starts immediately with the current alert and repeat choices.
-- **Settings** contains interface haptics and built-in sound previews.
+- **Routines** opens the library. Use the sort button for manual, alphabetical, and recent ordering. In the editor, use the drag handles to reorder rows and the row menus to duplicate or delete them. Open an activity to edit its name, time or notes. Routines start with five seconds of preparation and advance automatically. From routine details, open **Routine options → Routine settings** to change the transition delay, alerts or speech.
+- **Timer** sets a standalone countdown. The heart saves the current duration. Tapping a saved duration starts immediately with the current alert settings and ends after one countdown.
+- Tap the gear at the top left of **Routines** or **Timer** to open settings for interface haptics and built-in sound previews.
 
 During a session, use **End** or finish the countdown to return to the tabs. If a session is interrupted, open the app and choose **Resume** or **End**. Keep the app open in the foreground while timing. Audio, speech, vibration, and screen wake lock depend on browser, OS, and device support.
 

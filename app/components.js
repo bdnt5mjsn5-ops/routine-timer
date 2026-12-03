@@ -1,4 +1,4 @@
-import { COLORS, ICONS, CUES, MAX_DURATION, MAX_REPEAT, SOUNDS, colorOf } from './model.js';
+import { COLORS, ICONS, MAX_DURATION, SOUNDS, colorOf } from './model.js';
 import { voices } from './feedback.js';
 
 const paths = {
@@ -21,7 +21,6 @@ const paths = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   sort: '<path d="M8 4v16m-3-3 3 3 3-3M16 20V4m-3 3 3-3 3 3"/>',
   chevron: '<path d="m9 6 6 6-6 6"/>',
-  down: '<path d="m6 9 6 6 6-6"/>',
   up: '<path d="m6 15 6-6 6 6"/>',
   back: '<path d="m15 6-6 6 6 6"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
@@ -34,7 +33,6 @@ const paths = {
   check: '<path d="m5 12 5 5 9-10"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   note: '<path d="M6 3h9l4 4v14H6Zm8 0v5h5M9 12h7m-7 4h7"/>',
-  group: '<rect x="3" y="4" width="18" height="16" rx="4" stroke-dasharray="3 3"/><path d="M9 9h6m-6 6h6"/>',
   grip: '<path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" stroke-width="3.5"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 5V4H5v11h1"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
@@ -93,53 +91,34 @@ export function icons(current) {
     `<label title="${label}"><input type="radio" name="icon" value="${key}" aria-label="${label}"${checked(current === key)}><span>${icon(key)}</span></label>`).join('')}</div>`;
 }
 
-export function soundPicker(key, value, inherited = false) {
+export function soundPicker(key, value) {
   const entries = Object.entries(SOUNDS);
-  if (inherited) entries.unshift(['inherit', 'Inherit from routine']);
   return `<div class="sound-field">${options(key, 'Alert sound', value, entries)}
     ${iconButton('preview-sound', 'Preview selected sound', 'play')}</div>`;
 }
 
-function voiceOptions(value, override) {
+function voiceOptions(value) {
   const entries = voices().map((voice) => [voice.voiceURI, voice.name + (voice.localService ? '' : ' (may need internet)')]);
-  if (value && value !== 'inherit' && !entries.some(([key]) => key === value)) entries.unshift([value, 'Previously selected voice']);
+  if (value && !entries.some(([key]) => key === value)) entries.unshift([value, 'Previously selected voice']);
   entries.unshift(['', 'Device default']);
-  if (override) entries.unshift(['inherit', 'Inherit from routine']);
   return entries;
 }
 
-function voicePicker(value, override = false) {
-  return options('voice', 'Voice', value, voiceOptions(value, override));
+function voicePicker(value) {
+  return options('voice', 'Voice', value, voiceOptions(value));
 }
 
 export function refreshVoicePicker(root) {
   const picker = root.querySelector('select[name="voice"]');
   if (!picker) return;
   const value = picker.value;
-  const override = [...picker.options].some((option) => option.value === 'inherit');
-  picker.replaceChildren(...voiceOptions(value, override).map(([key, label]) => new Option(label, key)));
+  picker.replaceChildren(...voiceOptions(value).map(([key, label]) => new Option(label, key)));
   picker.value = value;
-}
-
-function cuePicker(cues) {
-  return `<div class="field"><span>Speak remaining time</span><div class="cue-grid">${CUES.map((cue) =>
-    `<label><input type="checkbox" name="cues" value="${cue}"${checked(cues.includes(cue))}><span>${cue}s</span></label>`).join('')}</div></div>`;
-}
-
-const modes = [['auto', 'Automatic'], ['manual', 'Wait for confirmation']];
-const states = [['inherit', 'Inherit from routine'], ['on', 'On'], ['off', 'Off']];
-const stateOf = (value) => value === undefined ? 'inherit' : value ? 'on' : 'off';
-
-export function numberField(key, label, value, max = MAX_REPEAT) {
-  return field(label, `<input name="${key}" type="number" inputmode="numeric" min="1" max="${max}" step="1" required value="${esc(value)}">`);
 }
 
 export function routineSettings(settings) {
   return `
-    <div class="form-section"><h3>Timing</h3>
-      ${numberField('repeat', 'Routine rounds', settings.repeat)}
-      ${durationControl('preparation', 'Preparation', settings.preparation)}
-      ${options('mode', 'Advance to next activity', settings.mode, modes)}
+    <div class="form-section">
       ${durationControl('delay', 'Time between activities', settings.delay)}
     </div>
     <div class="form-section"><h3>Alerts</h3>
@@ -152,22 +131,7 @@ export function routineSettings(settings) {
       ${voicePicker(settings.voice)}
       ${toggle('announceActivity', 'Activity names and durations', settings.announceActivity)}
       ${toggle('announceCompletion', 'Routine completion', settings.announceCompletion)}
-      ${cuePicker(settings.cues)}
     </div>`;
-}
-
-export function activitySettings(overrides) {
-  return `
-    ${options('mode', 'Advance to next activity', overrides.mode ?? 'inherit', [['inherit', 'Inherit from routine'], ...modes])}
-    ${toggle('useDelay', 'Use a custom transition duration', overrides.delay !== undefined)}
-    <div data-conditional="useDelay" ${overrides.delay === undefined ? 'hidden' : ''}>${durationControl('delay', 'Transition duration', overrides.delay ?? 0)}</div>
-    ${soundPicker('sound', overrides.sound ?? 'inherit', true)}
-    ${options('vibration', 'Vibration', stateOf(overrides.vibration), states)}
-    ${options('speech', 'Spoken announcements', stateOf(overrides.speech), states)}
-    ${voicePicker(overrides.voice ?? 'inherit', true)}
-    ${options('announceActivity', 'Activity name and duration', stateOf(overrides.announceActivity), states)}
-    ${toggle('useCues', 'Use custom spoken intervals', overrides.cues !== undefined)}
-    <div data-conditional="useCues" ${overrides.cues === undefined ? 'hidden' : ''}>${cuePicker(overrides.cues ?? [])}</div>`;
 }
 
 export function durationControl(key, label, seconds) {
@@ -184,10 +148,6 @@ export function durationValue(root, key) {
   const wheels = root.querySelectorAll(`[data-duration="${key}"] .wheel`);
   if (!wheels.length) return 0;
   return Math.min(MAX_DURATION, [...wheels].reduce((sum, wheel, i) => sum + Number(wheel.dataset.value) * [3600, 60, 1][i], 0));
-}
-
-export function simpleDuration(key, label, seconds) {
-  return `<div class="compact-duration">${durationControl(key, label, seconds)}</div>`;
 }
 
 export function emptyState(glyph, heading, description, buttons = '') {

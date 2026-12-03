@@ -4,7 +4,7 @@
 - Use an implementation branch and prepare changes for review. GitHub Pages publishes from the root of main when branch deployment is enabled. Get owner approval before pushing public releases.
 - Keep the app framework-free and offline-first. Runtime code belongs in `app/`, with browser APIs isolated from the clock engine. Development and build scripts use Node.js 22 or later.
 - Keep timing deterministic. Pass a monotonic timestamp into the engine, separate animation and feedback from countdown state, and test every new boundary or recovery behavior with explicit timestamps.
-- Keep checkpoint writes and schema migrations atomic at the local storage key. Preserve recoverability and the one-session guard when changing session control flow. Treat saved routines as immutable during execution.
+- Keep checkpoint writes and schema migrations atomic at the local storage key. Preserve recoverability and the one-session guard when changing session control flow. Treat saved routines as immutable during execution. Keep runtime plans flat and put compatibility for retired shapes in storage migration.
 - Keep the bundle independent of external networks. Use relative URLs for `/routine-timer/`. Run the build after changing any site asset and commit the regenerated root `sw.js` alongside the change. Keep the root `.nojekyll` marker.
 - Run `npm test`, `npm run build`, and the relevant `npm run test:browser` checks. Use `CHROMIUM_PATH` for an installed Chromium. Record observed tests and remaining real-device work in [TESTING.md](TESTING.md).
 - Keep visual changes compatible with permanent light appearance, safe areas, touch targets, reduced motion and small-screen text wrapping. Avoid claiming device support based on emulation.

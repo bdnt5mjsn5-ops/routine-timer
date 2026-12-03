@@ -1,6 +1,7 @@
 # Routine Timer — Product Requirements Document
 
-**Version:** 1.4 (approved feedback round 01)
+**Version:** 1.5 (approved feedback rounds 01 and 02)
+
 **Working name:** Routine Timer  
 **Stage:** Initial feasibility complete; design decisions confirmed; technical planning underway
 
@@ -15,17 +16,16 @@ Prioritize simplicity, customization, reliable timing, offline operation and pol
 - Support favorites, manual ordering, alphabetical sorting and sorting by recent usage.
 - Allow custom routine icons and colors.
 - Create, duplicate, delete and drag to reorder individual countdown activities.
-- Each activity has a name, duration, optional notes/instructions, custom color, alert sound and transition behavior.
-- Support repeating groups of activities and repeating an entire routine. Groups cannot contain other groups.
-- Support optional customizable preparation countdowns and transition periods between activities.
-- Configure each routine manually; no templates or global routine-setting presets. Applicable routine-level settings may be overridden on individual activities.
+- Each activity has a name, duration and optional notes. It uses the routine’s color and applicable settings.
+- A routine contains a single ordered list of activities and runs one pass.
+- The routine options menu starts with Routine Settings, followed by Duplicate and Delete. Settings can be saved from that menu or edited as part of a routine draft. Transitions between activities use the routine’s configurable delay.
 - No temporary unsaved routines.
 
 - Manual saving with unsaved-change confirmation; activity editing via bottom sheets and duration scroll wheels.
 
 ## 3. Routine execution
 - Only one active countdown timer or routine at a time.
-- Support automatic progression or waiting for user confirmation, with configurable transitions.
+- Every routine starts with five seconds of preparation. Activities progress automatically, using the configured transition delay when there is a next activity.
 - Controls: pause/resume, restart current activity, skip forward, return to previous activity, add/subtract time, restart routine, end routine and jump to any activity.
 - Allow editing upcoming activities during playback; changes apply to the current session only, never silently change the saved routine.
 - Users cannot navigate elsewhere inside the app while a session is active (including paused sessions). Session-related controls and editing remain accessible. Complete or end the session to return to other app areas.
@@ -33,12 +33,12 @@ Prioritize simplicity, customization, reliable timing, offline operation and pol
 - No simultaneous timers or stopwatch mode.
 
 ## 4. Active timer display
-Standard display only initially. Include routine name, current activity name, current activity remaining time and original duration, notes, overall progress, activity position, round position when repeating, total elapsed time, total remaining time and the immediately following activity with its duration. Make playback controls accessible without clutter. No expandable upcoming-activity list and no minimalist display mode. Use a liquid-fill countdown with coordinated activity colors, ±10-second quick adjustments, a more-controls bottom sheet and a dedicated manual transition display. See DESIGN.md.
+Standard display only initially. Include routine name, current activity name, current activity remaining time and original duration, notes, overall progress, activity position, total elapsed time, total remaining time and the immediately following activity with its duration. Make playback controls accessible without clutter. No expandable upcoming-activity list and no minimalist display mode. Use a liquid-fill countdown with the routine color, ±10-second quick adjustments, and a more-controls bottom sheet. See DESIGN.md.
 
 - Completion: minimal checkmark, routine name, actual duration, completed activity count, Done and Repeat. Repeat starts a new session from saved settings. Early ending returns directly to the library.
 
 ## 5. Audio and feedback
-Optional and customizable sound alerts, spoken countdowns, vibration and silent mode. Provide spoken announcements of activity names and durations, remaining time at selected intervals and routine completion. Allow enabling/disabling announcements and choosing available voices. No controls for speaking speed or voice volume, and no spoken announcements of upcoming activities. Prefer offline device text-to-speech where feasible; actual voice availability must be validated on both platforms; background behavior is deferred.
+Optional and customizable sound alerts, spoken countdowns, vibration and silent mode. Provide spoken announcements of activity names and durations, remaining time at five seconds when speech is enabled and silent mode is off and routine completion. Allow enabling/disabling announcements and choosing available voices. No controls for speaking speed or voice volume, and no spoken announcements of upcoming activities. Prefer offline device text-to-speech where feasible; actual voice availability must be validated on both platforms; background behavior is deferred.
 
 ## 6. Reliability and interruptions
 - Initial scope: foreground execution in an installed, offline-first Progressive Web App (PWA), hosted on GitHub Pages. iPhone-first testing; Android compatibility remains a goal, not a verified result.
@@ -49,15 +49,15 @@ Optional and customizable sound alerts, spoken countdowns, vibration and silent 
 - Automatically keep the screen awake during active foreground sessions where supported, without a user-facing setting; verify on real devices.
 
 ## 7. Regular timer
-Provide a standalone countdown timer with hours/minutes/seconds, favorite durations, customizable alerts and optional automatic repetition. No label field, recent-timer list or stopwatch. Same one-active-session constraint applies. Favorites start immediately. Support fixed-count and indefinite repetition. No spoken announcements. Remain on the timer screen at completion. Favorites store duration only and use current alert and repeat settings. Controls: pause/resume, restart, end, ±10-second quick adjustments and precise time adjustment.
+Provide a standalone countdown timer with hours/minutes/seconds, favorite durations, customizable alerts. No label field, recent-timer list or stopwatch. Same one-active-session constraint applies. Each timer runs once and stays on the timer screen at completion. Favorites start immediately using the current alert settings. No spoken announcements. Controls: pause/resume, restart, end, ±10-second quick adjustments and precise time adjustment.
 
 ## 8. Session summary and retention
-The completion summary is temporary and shows actual duration and completed activity count. Actual duration includes preparation, transitions and unpaused manual-transition waiting. Saved routines and active checkpoints persist on the device.
+The completion summary is temporary and shows actual duration and completed activity count. Actual duration includes preparation and transitions and excludes paused time. Saved routines and active checkpoints persist on the device.
 
 ## 9. Design and accessibility
-One permanent light design. No dark mode, system-theme switching, custom app accent settings, landscape support, keep-awake setting or dedicated larger-text setting requested. No extra display mode initially. Baseline legibility, accessible controls and platform accessibility compatibility should still be evaluated; do not intentionally disable system accessibility without review. Approved direction: modern, premium, playful; balanced colors, soft corners, three tabs (Routines, Timer, Settings). See DESIGN.md; exact design tokens remain preliminary.
+One permanent light design. No dark mode, system-theme switching, custom app accent settings, landscape support, keep-awake setting or dedicated larger-text setting requested. No extra display mode initially. Baseline legibility, accessible controls and platform accessibility compatibility should still be evaluated; do not intentionally disable system accessibility without review. Approved direction: modern, premium, playful; balanced colors, soft corners, two tabs (Routines and Timer). See DESIGN.md; exact design tokens remain preliminary.
 
-Settings: optional interface haptics and a built-in offline sound library with previews. No imported sounds, help, feedback, privacy or about screens initially. First launch opens empty library directly; no onboarding. Public-release privacy obligations remain to be reviewed.
+A top-left gear on both main screens opens application Settings with interface haptics and a built-in offline sound library with previews. A Back action returns to the screen that opened it. No imported sounds, help, feedback, privacy or about screens initially. First launch opens empty library directly; no onboarding. Public-release privacy obligations remain to be reviewed.
 
 ## 10. Data and business model
 Local storage, offline-first, no accounts, advertisements or subscriptions initially. No backend or cloud service required by current product scope. Consider import/export, backups and cloud synchronization later. Review privacy and data retention before any public release or account features.
@@ -65,7 +65,7 @@ Local storage, offline-first, no accounts, advertisements or subscriptions initi
 ## 11. Proposed implementation sequence (not yet approved)
 1. Complete technical planning for the approved foreground PWA scope; initial iPhone prototype feasibility testing is complete.
 2. Establish countdown engine, persistence, routine editing and standalone timer.
-3. Add routine repetition, transitions, session recovery and advanced playback.
+3. Add transitions, session recovery and playback controls.
 4. Add speech, sound, vibration and customization.
 5. Add library organization, duplication and favorite durations.
 6. Refine visual design and test all approved features on real iPhone and Android devices.
@@ -74,16 +74,16 @@ Local storage, offline-first, no accounts, advertisements or subscriptions initi
 All confirmed features remain intended for the personal-use product except the explicitly deferred capabilities in section 6. Milestones are incremental implementation proposals.
 
 ## 12. Acceptance and verification goals
-- Saved routines persist after reopening; routine order, group repetition and individual durations are respected.
+- Saved routines persist after reopening; routine order and individual durations are respected.
 - Foreground countdown accuracy and paused session recovery are verified with real-device tests. Background and lock scenarios are deferred.
-- Manual transitions wait for confirmation; automatic transitions honor configured delays.
+- Routines prepare for five seconds, run their activities once and automatically honor configured delays.
 - Temporary playback edits leave saved routines unchanged.
 - Starting another session is impossible during an active session via normal in-app navigation.
-- Voice/sound/vibration respect applicable routine and activity settings.
-- Standalone countdown and repeat operate correctly.
+- Voice, sound and vibration use routine settings. Speech uses a single five-second remaining-time cue.
+- Standalone timers finish after a single countdown and can be restarted manually.
 - The routine completion summary shows actual duration and completed activity count. Duration excludes pauses and includes preparation and transitions. Ending early returns directly to the library.
 - Library starts routines only from details; paused sessions prevent in-app navigation.
-- Standalone favorites use current alert/repeat settings; approved controls work correctly.
+- Standalone favorites use current alert settings; approved controls work correctly.
 - Automatic screen wake lock works where supported.
 - Core functionality is usable offline without signing up.
 
@@ -92,10 +92,10 @@ Detailed acceptance tests and timing tolerances will be defined before implement
 ## 13. Open decisions
 - Final app name, icon, exact typography, spacing and palette tokens.
 - Specific PWA framework, storage implementation and development setup; platform-specific capabilities and fallbacks.
-- Duration limits, repeat limits, default settings for new routines.
+- Duration limits and default settings for new routines.
 - Exact semantics of transition timing, pause/resume, skip, restart, time adjustment and completion summary calculations.
-- Exact announcement timing, interruption handling and available offline voices.
-- Detailed standalone timer defaults and repeat/adjustment semantics; wake-lock behavior during interruptions and paused sessions.
+- Interruption handling and available offline voices.
+- Detailed standalone timer defaults and adjustment semantics; wake-lock behavior during interruptions and paused sessions.
 - Accessibility details and release requirements.
 
 ## 14. Project workflow

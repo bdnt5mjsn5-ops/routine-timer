@@ -1,5 +1,5 @@
-import { action, activitySettings, badge, durationControl, esc, icon, iconButton, input, numberField,
-  routineSettings, swatches, toolRow } from './components.js';
+import { action, badge, durationControl, esc, icon, iconButton, input,
+  routineSettings, toolRow } from './components.js';
 import { lengthText } from './model.js';
 import { secondary, soundRows } from './views.js';
 
@@ -12,9 +12,7 @@ export function activityForm(activity, temporary, isNew) {
   const body = `${temporary ? '<p class="sheet-lede">Changes apply to this session only.</p>' : ''}
     ${input('name', 'Activity name', activity.name, 100, 'e.g. Deep breathing')}
     ${durationControl('activity-duration', 'Duration', activity.duration)}
-    ${inputNotes(activity.notes)}<div class="field"><span>Color</span>${swatches('color', activity.color)}</div>
-    <details class="advanced"><summary>Advanced settings ${icon('down', 18)}</summary>
-      <div>${activitySettings(activity.overrides)}</div></details>`;
+    ${inputNotes(activity.notes)}`;
   const deleteAction = !temporary && !isNew ? action('delete-edited-activity', 'Delete activity', 'class="button danger-outline"', icon('trash', 18) + 'Delete') : '';
   return form('activity', body, 'Done', deleteAction);
 }
@@ -24,10 +22,8 @@ function inputNotes(notes) {
     <textarea name="notes" maxlength="2000" rows="3" placeholder="Add instructions or a reminder">${esc(notes)}</textarea></label>`;
 }
 
-export const routineSettingsForm = (settings) => form('routine-settings', routineSettings(settings));
-
-export const groupForm = (group) => form('group',
-  input('name', 'Group name', group.name) + numberField('repeat', 'Repeats', group.repeat));
+export const routineSettingsForm = (settings, savedRoutine = false) =>
+  form('routine-settings', routineSettings(settings), savedRoutine ? 'Save' : 'Done');
 
 export function confirmation(text, label, destructive = true) {
   return `<p class="sheet-lede">${esc(text)}</p><div class="sheet-actions">
@@ -49,7 +45,7 @@ export function moreControls(engine) {
     ${toolRow('restart-routine', 'Restart routine', 'repeat')}
     ${toolRow('jump', 'Jump to activity', 'jump')}
     ${s.plan[engine.firstUpcoming] ? toolRow('upcoming', 'Edit upcoming activities', 'edit', 'Applies to this session') : ''}
-    ${s.phase !== 'waiting' ? toolRow('adjust', 'Adjust time', 'timer') : ''}</div>`;
+    ${s.phase !== 'preparation' ? toolRow('adjust', 'Adjust time', 'timer') : ''}</div>`;
 }
 
 export function activityPicker(engine, upcoming) {
@@ -57,10 +53,9 @@ export function activityPicker(engine, upcoming) {
   return `<div class="sheet-list activity-picker" data-activity-picker="${upcoming ? 'upcoming' : 'jump'}">
     ${s.plan.map((a, index) => {
       if (upcoming && index < engine.firstUpcoming) return '';
-      const position = [`Activity ${index + 1}`, s.settings.repeat > 1 ? `round ${a.round}` : '',
-        a.groupTotal > 1 ? `group pass ${a.groupRound}` : ''].filter(Boolean).join(' · ');
+      const position = `Activity ${index + 1}`;
       return action(upcoming ? 'edit-upcoming' : 'jump-to', `${a.name}, ${position}`,
-        `class="picker-row" data-id="${index}"`, `${badge('timer', a.color)}<span class="row-copy"><strong>${esc(a.name)}</strong>
+        `class="picker-row" data-id="${index}"`, `${badge('timer', s.color)}<span class="row-copy"><strong>${esc(a.name)}</strong>
         <small>${position}</small></span><span>${lengthText(a.duration)}</span>`);
     }).join('') || '<p class="sheet-lede">There are no upcoming activities left to edit.</p>'}</div>`;
 }
