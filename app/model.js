@@ -7,7 +7,12 @@ export const ICONS = {
   leaf: 'Leaf', book: 'Book', flame: 'Flame', coffee: 'Coffee', target: 'Target',
   stretch: 'Movement', music: 'Music',
 };
-export const SOUNDS = { none: 'None', chime: 'Soft chime', bell: 'Glass bell', pulse: 'Pulse', bloom: 'Bloom' };
+export const SOUNDS = { none: 'None', chime: 'Chime', bell: 'Bell', digital: 'Digital', zen: 'Zen', pulse: 'Pulse' };
+export const VOICES = {
+  'female-calm': 'Female — Calm', 'female-clear': 'Female — Clear',
+  'male-calm': 'Male — Calm', 'male-clear': 'Male — Clear', device: 'Device voice',
+};
+export const DEFAULT_VOICE = 'female-calm';
 export const PREPARATION_SECONDS = 5;
 export const SPOKEN_CUE_SECONDS = 5;
 export const MAX_DURATION = 359999;
@@ -33,8 +38,8 @@ const id = (value) => string(value, 128) || uid();
 const bool = (value, fallback = false) => typeof value === 'boolean' ? value : fallback;
 
 export function newDefaults() {
-  return { delay: 0, sound: 'chime', speech: false,
-    voice: '', announceActivity: true, announceCompletion: true, vibration: false, silent: false };
+  return { delay: 0, enableSounds: true, sound: 'chime', speech: true,
+    voice: DEFAULT_VOICE, deviceVoiceURI: '', announceActivity: true, announceCompletion: true, vibration: true };
 }
 
 export function newRoutine() {
@@ -47,17 +52,18 @@ export function newActivity() {
 }
 
 export function newTimer() {
-  return { duration: 300, sound: 'chime', vibration: false, silent: false, favorites: [] };
+  return { duration: 300, enableSounds: true, sound: 'chime', vibration: false, favorites: [] };
 }
 
 export function routineSettingsFrom(input) {
   const value = object(input);
   return {
     delay: integer(value.delay, 0, MAX_DURATION, 0),
-    sound: choice(value.sound, SOUNDS, newDefaults().sound),
-    speech: bool(value.speech), voice: string(value.voice, 400),
+    enableSounds: bool(value.enableSounds, true), sound: choice(value.sound, SOUNDS, 'chime'),
+    speech: bool(value.speech, true), voice: choice(value.voice, VOICES, DEFAULT_VOICE),
+    deviceVoiceURI: string(value.deviceVoiceURI, 400),
     announceActivity: bool(value.announceActivity, true), announceCompletion: bool(value.announceCompletion, true),
-    vibration: bool(value.vibration), silent: bool(value.silent),
+    vibration: bool(value.vibration, true),
   };
 }
 
@@ -82,7 +88,7 @@ export function timerFrom(input) {
   const value = object(input);
   const defaults = newTimer();
   return { duration: integer(value.duration, 0, MAX_DURATION, defaults.duration),
-    sound: choice(value.sound, SOUNDS, defaults.sound), vibration: bool(value.vibration), silent: bool(value.silent),
+    enableSounds: bool(value.enableSounds, true), sound: choice(value.sound, SOUNDS, defaults.sound), vibration: bool(value.vibration),
     favorites: [...new Set(list(value.favorites).filter((d) => Number.isInteger(d) && d > 0 && d <= MAX_DURATION))],
   };
 }

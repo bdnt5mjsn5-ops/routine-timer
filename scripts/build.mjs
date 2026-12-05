@@ -5,7 +5,7 @@ import { join } from 'node:path';
 const root = new URL('../', import.meta.url);
 const dest = new URL('../dist/', import.meta.url);
 const workerTemplate = new URL('./service-worker.js', import.meta.url);
-const siteEntries = ['index.html', 'manifest.webmanifest', 'styles.css', 'app', 'icons', '.nojekyll'];
+const siteEntries = ['index.html', 'manifest.webmanifest', 'styles.css', 'app', 'audio', 'icons', '.nojekyll'];
 
 await rm(dest, { force: true, recursive: true });
 await mkdir(dest, { recursive: true });

@@ -1,8 +1,8 @@
-import { activityFrom, colorKey, ICONS, integer, MAX_ACTIVITIES, MAX_DURATION,
-  routineFrom, routineSettingsFrom, timerFrom, validateRoutine } from './model.js';
+import { activityFrom, colorKey, ICONS, integer, MAX_ACTIVITIES, MAX_DURATION, SPOKEN_CUE_SECONDS,
+  routineFrom, routineSettingsFrom, timerFrom, validateRoutine, VOICES } from './model.js';
 
 export const STORE_KEY = 'routine-timer:data';
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 const MAX_MS = MAX_DURATION * 1000;
 
 export function freshData() {
@@ -38,7 +38,7 @@ function restoreActive(s) {
 
   return { ...restored, routineId: s.routineId, name: s.name,
     icon: Object.hasOwn(ICONS, s.icon) ? s.icon : 'spark', color: colorKey(s.color),
-    settings: routineSettingsFrom(s.settings),
+    settings: routineSettingsFrom(s.settings), cuePlayed: s.cuePlayed === true || s.remaining <= SPOKEN_CUE_SECONDS * 1000,
     index: s.index, plan: s.plan.map(activityFrom),
     completed: [...new Set(list(s.completed).filter((index) => Number.isInteger(index) && index >= 0 && index < s.plan.length))],
   };
@@ -78,15 +78,35 @@ function migrateCheckpoint(s) {
   return restoreActive(checkpoint);
 }
 
-function normalizeData(value, legacy = false) {
+function migrateAlerts(settings, routine) {
+  const value = settings ?? {};
+  const migrated = { ...value, enableSounds: value.enableSounds ?? (value.silent !== true),
+    sound: value.sound === 'bloom' ? 'zen' : value.sound };
+  if (!routine) return migrated;
+  const saved = typeof value.voice === 'string' ? value.voice : '';
+  if (saved && !Object.hasOwn(VOICES, saved)) {
+    migrated.voice = 'device';
+    migrated.deviceVoiceURI = saved;
+  }
+  // Schema 1–3 defaulted speech and vibration to off for routine alerts.
+  return { ...migrated, speech: value.speech === true, vibration: value.vibration === true };
+}
+
+function normalizeData(value, version) {
+  const legacyPlan = version < 3;
+  const legacyAudio = version < SCHEMA_VERSION;
   const routines = list(value.routines).filter((routine) => validId(routine?.id)).map((routine) => {
-    const items = legacy ? list(routine.items).flatMap((item) => item?.type === 'group' ? list(item.items) : [item]) : routine.items;
-    return routineFrom({ ...routine, items });
+    const items = legacyPlan ? list(routine.items).flatMap((item) => item?.type === 'group' ? list(item.items) : [item]) : routine.items;
+    const settings = legacyAudio ? migrateAlerts(routine.settings, true) : routine.settings;
+    return routineFrom({ ...routine, settings, items });
   }).filter((routine) => !validateRoutine(routine));
+  const active = value.active && legacyAudio
+    ? { ...value.active, settings: migrateAlerts(value.active.settings, value.active.kind === 'routine') } : value.active;
   return {
     version: SCHEMA_VERSION, routines,
-    timer: timerFrom(value.timer), settings: { haptics: value.settings?.haptics === true },
-    active: legacy ? migrateCheckpoint(value.active) : restoreActive(value.active),
+    timer: timerFrom(legacyAudio ? migrateAlerts(value.timer, false) : value.timer),
+    settings: { haptics: value.settings?.haptics === true },
+    active: legacyPlan ? migrateCheckpoint(active) : restoreActive(active),
   };
 }
 
@@ -94,10 +114,10 @@ export function readData(storage) {
   const raw = storage.getItem(STORE_KEY);
   if (!raw) return freshData();
   const value = JSON.parse(raw);
-  const legacy = value?.version === 1 || value?.version === 2;
-  if (!legacy && value?.version !== SCHEMA_VERSION) throw new Error('This version cannot read the saved data.');
-  const data = normalizeData(value, legacy);
-  if (legacy) saveData(storage, data);
+  const version = value?.version;
+  if (!Number.isInteger(version) || version < 1 || version > SCHEMA_VERSION) throw new Error('This version cannot read the saved data.');
+  const data = normalizeData(value, version);
+  if (version < SCHEMA_VERSION) saveData(storage, data);
   return data;
 }
 

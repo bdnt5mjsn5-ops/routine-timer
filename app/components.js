@@ -1,5 +1,5 @@
-import { COLORS, ICONS, MAX_DURATION, SOUNDS, colorOf } from './model.js';
-import { voices } from './feedback.js';
+import { COLORS, ICONS, MAX_DURATION, SOUNDS, VOICES, colorOf } from './model.js';
+import { getLocalVoice } from './audio.js';
 
 const paths = {
   spark: '<path d="M12 2l2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7L12 2Z"/><path d="M19 3v4m-2-2h4"/>',
@@ -94,26 +94,48 @@ export function icons(current) {
 export function soundPicker(key, value) {
   const entries = Object.entries(SOUNDS);
   return `<div class="sound-field">${options(key, 'Alert sound', value, entries)}
-    ${iconButton('preview-sound', 'Preview selected sound', 'play')}</div>`;
+    ${iconButton('preview-sound', 'Preview selected sound', 'play', value === 'none' ? 'disabled' : '')}</div>`;
 }
 
-function voiceOptions(value) {
-  const entries = voices().map((voice) => [voice.voiceURI, voice.name + (voice.localService ? '' : ' (may need internet)')]);
-  if (value && !entries.some(([key]) => key === value)) entries.unshift([value, 'Previously selected voice']);
-  entries.unshift(['', 'Device default']);
-  return entries;
+export function availableVoices(value = '', preferred = '') {
+  const local = getLocalVoice(preferred);
+  return Object.entries(VOICES).flatMap(([key, label]) => {
+    if (key !== 'device') return [[key, label]];
+    if (local) return [[key, `${label} (${local.name})`]];
+    return value === key ? [[key, 'Device voice (Calm fallback)']] : [];
+  });
 }
 
-function voicePicker(value) {
-  return options('voice', 'Voice', value, voiceOptions(value));
+function voicePicker(settings) {
+  return `<div class="voice-field sound-field">
+    ${options('voice', 'Voice', settings.voice, availableVoices(settings.voice, settings.deviceVoiceURI))}
+    ${iconButton('preview-voice', 'Preview selected voice', 'play', dataId(settings.deviceVoiceURI))}
+  </div>`;
 }
 
 export function refreshVoicePicker(root) {
   const picker = root.querySelector('select[name="voice"]');
   if (!picker) return;
   const value = picker.value;
-  picker.replaceChildren(...voiceOptions(value).map(([key, label]) => new Option(label, key)));
+  const preferred = root.querySelector('.voice-field button')?.dataset.id;
+  picker.replaceChildren(...availableVoices(value, preferred).map(([key, label]) => new Option(label, key)));
   picker.value = value;
+}
+
+export function alertFields(settings, routine = false) {
+  return `${toggle('enableSounds', 'Enable sounds', settings.enableSounds)}
+    <div class="audio-controls" data-audio-options ${settings.enableSounds ? '' : 'hidden'}>
+      ${soundPicker('sound', settings.sound)}
+    </div>
+    ${toggle('vibration', 'Vibration', settings.vibration)}
+    ${routine ? `<div class="audio-controls" data-audio-options ${settings.enableSounds ? '' : 'hidden'}>
+      <h3>Spoken announcements</h3>
+      ${toggle('speech', 'Enable speech', settings.speech)}
+      ${voicePicker(settings)}
+      ${toggle('announceActivity', 'Activity starts', settings.announceActivity)}
+      ${toggle('announceCompletion', 'Routine completion', settings.announceCompletion)}
+      <p class="muted audio-method">Bundled voices use short phrases. Device voice can speak activity names and durations.</p>
+    </div>` : ''}`;
 }
 
 export function routineSettings(settings) {
@@ -122,15 +144,7 @@ export function routineSettings(settings) {
       ${durationControl('delay', 'Time between activities', settings.delay)}
     </div>
     <div class="form-section"><h3>Alerts</h3>
-      ${soundPicker('sound', settings.sound)}
-      ${toggle('vibration', 'Vibration', settings.vibration)}
-      ${toggle('silent', 'Silent mode', settings.silent, '<small>Mutes sound, speech and vibration.</small>')}
-    </div>
-    <div class="form-section"><h3>Spoken announcements</h3>
-      ${toggle('speech', 'Enable speech', settings.speech)}
-      ${voicePicker(settings.voice)}
-      ${toggle('announceActivity', 'Activity names and durations', settings.announceActivity)}
-      ${toggle('announceCompletion', 'Routine completion', settings.announceCompletion)}
+      ${alertFields(settings, true)}
     </div>`;
 }
 

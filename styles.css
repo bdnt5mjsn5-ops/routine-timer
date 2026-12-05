@@ -43,7 +43,7 @@ button:not(:disabled):active { transform: scale(.97); }
 #app { min-width: 0; }
 .page { width: min(100%, var(--page)); margin: 0 auto; padding: max(21px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 25px max(20px, env(safe-area-inset-left)); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--teal); font-size: .91rem; font-weight: 740; letter-spacing: -.025em; }
-.brand .settings-gear { color: var(--teal); background: var(--wash); border-color: var(--line); }
+.brand .settings-gear { margin-inline-start: auto; color: var(--teal); background: var(--wash); border-color: var(--line); }
 .brand-mark { display: grid; place-items: center; flex: none; width: 35px; height: 35px; border-radius: 12px;
   background: linear-gradient(145deg, #138598, #03576a); color: #fff; box-shadow: 0 3px 8px #035e7028, inset 0 1px 0 #ffffff30; }
 .page-heading { margin: 23px 0 20px; display: flex; justify-content: space-between; gap: 12px; align-items: flex-end; }
@@ -330,3 +330,9 @@ button:not(:disabled):active { transform: scale(.97); }
   .library-empty h2 { margin-top: 9px; }
   .library-empty .button { margin-top: 15px; }
 }
+
+
+.audio-controls, .audio-library { display: grid; gap: 12px; }
+.audio-library section h3 { margin: 0 0 6px; }
+.audio-method { margin: 0; }
+[data-audio-status] { padding: 0 0 8px; }

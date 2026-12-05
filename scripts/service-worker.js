@@ -18,6 +18,31 @@ self.addEventListener('activate', (event) => {
       .map((key) => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
+// Media clients can request a few bytes to probe a clip. Keep full files in
+// the cache and fulfill single byte-range requests locally, including when offline.
+async function cachedAudioRange(request, response) {
+  const header = request.headers.get('range');
+  if (!header) return response;
+  const range = /^bytes=(\d*)-(\d*)$/.exec(header);
+  if (!range || (!range[1] && !range[2])) return response;
+  const [, first, last] = range;
+  const bytes = await response.arrayBuffer();
+  const size = bytes.byteLength;
+  const start = first ? Number(first) : Math.max(0, size - Number(last));
+  const end = first && last ? Math.min(Number(last), size - 1) : size - 1;
+  const headers = new Headers({
+    'Content-Type': response.headers.get('content-type') ?? 'audio/mpeg',
+    'Accept-Ranges': 'bytes',
+  });
+  if (start > end || start >= size) {
+    headers.set('Content-Range', `bytes */${size}`);
+    return new Response(null, { status: 416, headers });
+  }
+  headers.set('Content-Range', `bytes ${start}-${end}/${size}`);
+  headers.set('Content-Length', String(end - start + 1));
+  return new Response(bytes.slice(start, end + 1), { status: 206, headers });
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
@@ -25,5 +50,9 @@ self.addEventListener('fetch', (event) => {
     (url.pathname === scope.pathname || url.pathname === new URL(documentURL).pathname);
   if (!navigation && !exactAssets.has(url.href)) return;
   const key = navigation ? documentURL : url.href;
-  event.respondWith(caches.open(releaseCache).then(async (cache) => (await cache.match(key)) ?? fetch(key)));
+  event.respondWith(caches.open(releaseCache).then(async (cache) => {
+    const cached = await cache.match(key);
+    if (!cached) return fetch(navigation ? key : event.request);
+    return url.pathname.endsWith('.mp3') ? cachedAudioRange(event.request, cached) : cached;
+  }));
 });

@@ -77,7 +77,7 @@ test('mobile editing, sorting, app navigation and direct routine settings', asyn
     await page.screenshot({ path: 'test-results/01-library-empty.png' });
     assert.deepEqual(await page.getByRole('navigation').getByRole('button').allTextContents(), ['Routines', 'Timer']);
     const gear = await button(page, 'Settings').boundingBox();
-    assert.ok(gear.x < 30 && gear.y < 50 && gear.width >= 44 && gear.height >= 44);
+    assert.ok(gear.x + gear.width > 355 && gear.y < 50 && gear.width >= 44 && gear.height >= 44);
     await button(page, 'Settings').click();
     await heading(page, 'Settings');
     assert.equal(await page.getByRole('navigation').count(), 0);
@@ -85,7 +85,7 @@ test('mobile editing, sorting, app navigation and direct routine settings', asyn
     assert.equal(await button(page, 'Notifications').count(), 0);
     await page.getByRole('switch', { name: 'Interface haptics' }).check();
     await button(page, 'Sound library').click();
-    await button(sheet(page), 'Preview Soft chime').click();
+    await button(sheet(page), 'Preview Chime').click();
     await button(sheet(page), 'Close').click();
     assert.equal((await saved(page)).settings.haptics, true);
     await button(page, 'Back').click();
@@ -128,6 +128,10 @@ test('mobile editing, sorting, app navigation and direct routine settings', asyn
     await button(sheet(page), 'Delete activity').click();
     assert.equal(await activityRows.count(), 3);
     await button(page, 'Routine settings').click();
+    for (const label of ['Enable sounds', 'Vibration', 'Enable speech', 'Activity starts', 'Routine completion']) {
+      assert.equal(await sheet(page).getByRole('switch', { name: label, exact: true }).isChecked(), true);
+    }
+    assert.equal(await sheet(page).getByLabel('Voice', { exact: true }).inputValue(), 'female-calm');
     await choose(sheet(page), 'Alert sound', 'pulse');
     await button(sheet(page), 'Done').click();
     await button(page, 'Save').click();
@@ -141,12 +145,24 @@ test('mobile editing, sorting, app navigation and direct routine settings', asyn
       assert.equal(await sheet(page).getByText(field, { exact: true }).count(), 0);
     }
     await wheel(sheet(page), 'delay', 2, 2);
-    await choose(sheet(page), 'Alert sound', 'bloom');
+    await choose(sheet(page), 'Alert sound', 'zen');
+    await sheet(page).getByRole('switch', { name: 'Enable sounds' }).uncheck();
+    assert.equal(await sheet(page).getByLabel('Alert sound').isVisible(), false);
+    assert.equal(await sheet(page).getByLabel('Voice', { exact: true }).isVisible(), false);
+    assert.equal(await sheet(page).getByRole('switch', { name: 'Vibration' }).isVisible(), true);
+    await button(sheet(page), 'Save').click();
+    assert.equal((await saved(page)).routines[0].settings.enableSounds, false);
+    assert.equal((await saved(page)).routines[0].settings.sound, 'zen');
+    await button(page, 'Routine options').click();
+    await button(sheet(page), 'Routine settings').click();
+    assert.equal(await sheet(page).getByLabel('Alert sound').isVisible(), false);
+    await sheet(page).getByRole('switch', { name: 'Enable sounds' }).check();
+    assert.equal(await sheet(page).getByLabel('Alert sound').inputValue(), 'zen');
     await page.screenshot({ path: 'test-results/07-direct-routine-settings.png' });
     await button(sheet(page), 'Save').click();
     await heading(page, 'Routine details');
     assert.equal((await saved(page)).routines[0].settings.delay, 2);
-    assert.equal((await saved(page)).routines[0].settings.sound, 'bloom');
+    assert.equal((await saved(page)).routines[0].settings.sound, 'zen');
     assert.deepEqual((await saved(page)).routines[0].items.map((activity) => activity.name),
       ['Shoulder circles', 'Neck stretch', 'Deep breathing']);
     await page.screenshot({ path: 'test-results/02-routine-details.png', fullPage: true });
@@ -265,6 +281,8 @@ test('offline migration, exact paused recovery, temporary editing and manual rep
       routine.favorite = true;
       stored.timer.favorites = [5, 42];
       stored.timer.repeat = 'forever';
+      delete stored.timer.enableSounds;
+      stored.timer.silent = true;
       stored.active.plan = { entries: stored.active.plan, occurrences: [[0], [1], [0], [1]] };
       localStorage.setItem(key, JSON.stringify(stored));
     });
@@ -273,7 +291,7 @@ test('offline migration, exact paused recovery, temporary editing and manual rep
     await page.getByText('Session recovered', { exact: true }).waitFor();
     assert.equal(await page.locator('#countdown').innerText(), pausedClock);
     const migrated = await saved(page);
-    assert.equal(migrated.version, 3);
+    assert.equal(migrated.version, 4);
     assert.equal(Object.hasOwn(migrated, 'history'), false);
     assert.equal(Object.hasOwn(migrated, 'categories'), false);
     assert.equal(migrated.routines[0].favorite, true);
@@ -283,6 +301,7 @@ test('offline migration, exact paused recovery, temporary editing and manual rep
     assert.equal(Object.hasOwn(migrated.routines[0].items[0], 'color'), false);
     assert.equal(Object.hasOwn(migrated.routines[0].settings, 'repeat'), false);
     assert.deepEqual(migrated.timer.favorites, [5, 42]);
+    assert.equal(migrated.timer.enableSounds, false);
     assert.equal(Object.hasOwn(migrated.timer, 'repeat'), false);
     assert.equal(await button(page, 'More controls').count(), 0);
     assert.equal(await page.getByRole('navigation').count(), 0);
@@ -339,14 +358,19 @@ test('standalone favorites, single countdown, precise controls and unsupported c
     assert.equal(await page.getByLabel('Repeat', { exact: true }).count(), 0);
     assert.equal(await page.getByLabel('Total countdowns').count(), 0);
     await page.getByRole('switch', { name: 'Vibration' }).check();
-    await choose(page, 'Alert sound', 'bloom');
+    await choose(page, 'Alert sound', 'zen');
+    await page.getByRole('switch', { name: 'Enable sounds' }).uncheck();
+    assert.equal(await page.getByLabel('Alert sound').isVisible(), false);
+    assert.equal(await page.getByRole('switch', { name: 'Vibration' }).isChecked(), true);
+    await page.getByRole('switch', { name: 'Enable sounds' }).check();
+    assert.equal(await page.getByLabel('Alert sound').inputValue(), 'zen');
     await page.clock.runFor(4300);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: 'test-results/05-timer-setup.png', fullPage: true });
     await button(page, '3s').click();
     await page.locator('#countdown').waitFor();
     assert.equal((await saved(page)).active.originalMs, 3000);
-    assert.equal((await saved(page)).active.settings.sound, 'bloom');
+    assert.equal((await saved(page)).active.settings.sound, 'zen');
     await button(page, 'Add 10 seconds').click();
     assert.equal(await page.locator('#countdown').innerText(), '00:13');
     await button(page, 'Restart').click();
@@ -441,5 +465,134 @@ test('wake lock follows a foreground session and a service worker upgrade waits'
     await button(sheet(page), 'End session').click();
     await page.waitForFunction(() => window.wakeReleases === 2);
     assert.equal((await saved(page)).active, null);
+  } finally { await context.close(); }
+});
+
+test('the offline library decodes every clip and the browser plays previews and a routine', async () => {
+  const context = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: 'chromium', deviceScaleFactor: 1 });
+  await context.addInitScript(() => {
+    window.mediaEvents = [];
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (...args) {
+      const path = new URL(this.src).pathname;
+      window.mediaEvents.push(['requested', path]);
+      for (const event of ['playing', 'ended']) {
+        this.addEventListener(event, () => window.mediaEvents.push([event, path]), { once: true });
+      }
+      return play.apply(this, args);
+    };
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  try {
+    await page.goto(url);
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await context.setOffline(true);
+    await page.reload();
+    await heading(page, 'Your routines');
+
+    const decoded = await page.evaluate(async () => {
+      const names = await caches.keys();
+      const cache = await caches.open(names.find((entry) => entry.startsWith('routine-timer:')));
+      const clips = (await cache.keys()).map((request) => request.url).filter((url) => new URL(url).pathname.endsWith('.mp3'));
+      const audio = new AudioContext();
+      try {
+        const lengths = await Promise.all(clips.map(async (url) => {
+          const response = await fetch(url);
+          if (!response.ok) throw new Error('Offline clip missing');
+          return (await audio.decodeAudioData(await response.arrayBuffer())).duration;
+        }));
+        const range = await fetch('./audio/sounds/chime.mp3', { headers: { Range: 'bytes=0-1' } });
+        const suffix = await fetch('./audio/sounds/chime.mp3', { headers: { Range: 'bytes=-4' } });
+        const invalid = await fetch('./audio/sounds/chime.mp3', { headers: { Range: 'bytes=999999-1000000' } });
+        return { clips, lengths, range: range.status, contentRange: range.headers.get('content-range'),
+          bytes: (await range.arrayBuffer()).byteLength, suffix: (await suffix.arrayBuffer()).byteLength,
+          invalid: invalid.status };
+      } finally { await audio.close(); }
+    });
+    assert.equal(decoded.clips.length, 42);
+    assert.ok(decoded.clips.every((clip) => clip.startsWith(url + 'audio/')));
+    assert.ok(decoded.lengths.every((length) => length > 0 && length < 5));
+    assert.equal(decoded.range, 206);
+    assert.equal(decoded.bytes, 2);
+    assert.equal(decoded.suffix, 4);
+    assert.equal(decoded.invalid, 416);
+    assert.match(decoded.contentRange, /^bytes 0-1\/\d+$/);
+
+    await button(page, 'Settings').click();
+    await button(page, 'Sound library').click();
+    await heading(sheet(page), 'Sounds');
+    await heading(sheet(page), 'Voices');
+    const previews = [
+      ['Chime', 'sounds/chime'], ['Bell', 'sounds/bell'], ['Digital', 'sounds/digital'], ['Zen', 'sounds/zen'], ['Pulse', 'sounds/pulse'],
+      ['Female — Calm', 'voices/female-calm/preview'], ['Female — Clear', 'voices/female-clear/preview'],
+      ['Male — Calm', 'voices/male-calm/preview'], ['Male — Clear', 'voices/male-clear/preview'],
+    ];
+    for (const [label, clip] of previews) {
+      await button(sheet(page), 'Preview ' + label).click();
+      await page.waitForFunction((clip) => window.mediaEvents.some(([event, path]) => event === 'ended' && path.endsWith(clip + '.mp3')), clip);
+    }
+    const events = await page.evaluate(() => window.mediaEvents);
+    assert.equal(events.filter(([event]) => event === 'playing').length, previews.length);
+    // Closing the sheet synchronously stops a preview that has already started.
+    const count = events.filter(([event]) => event === 'ended').length;
+    await button(sheet(page), 'Preview Female — Calm').click();
+    await button(sheet(page), 'Close').click();
+    assert.equal(await page.evaluate(() => window.mediaEvents.filter(([event]) => event === 'ended').length), count);
+    await button(page, 'Back').click();
+    await button(page, 'Create routine').click();
+    await page.getByLabel('Routine name').fill('Audio check');
+    await button(page, 'Add activity').click();
+    await namedActivity(page, 'Stretch', 6);
+    await button(page, 'Save').click();
+    const messagesBeforeRun = await page.evaluate(() => window.mediaEvents.length);
+    await button(page, 'Start routine').click();
+    await page.getByRole('heading', { name: 'Routine complete', exact: true }).waitFor({ timeout: 16000 });
+    await page.waitForFunction(() => window.mediaEvents.some(([event, path]) => event === 'ended' && path.endsWith('/complete.mp3')));
+    const played = await page.evaluate((index) => window.mediaEvents.slice(index)
+      .filter(([event]) => event === 'playing').map(([, path]) => path.split('/').at(-1)), messagesBeforeRun);
+    assert.deepEqual(played, ['prepare.mp3', 'ready-cue.mp3', 'next.mp3', 'cue.mp3', 'chime.mp3', 'complete.mp3']);
+
+    await button(page, 'Done').click();
+    await button(page, 'Timer').click();
+    const gear = await button(page, 'Settings').boundingBox();
+    assert.ok(gear.x + gear.width > 355 && gear.y < 50 && gear.width >= 44);
+    await choose(page, 'Alert sound', 'pulse');
+    await wheel(page, 'timer', 1, 0);
+    await wheel(page, 'timer', 2, 1);
+    const beforeTimer = await page.evaluate(() => window.mediaEvents.length);
+    await button(page, 'Start timer').click();
+    await page.getByText('Time is up', { exact: true }).waitFor();
+    await page.waitForFunction((index) => window.mediaEvents.slice(index).some(([event, path]) =>
+      event === 'ended' && path.endsWith('/pulse.mp3')), beforeTimer);
+    const timerClips = await page.evaluate((index) => window.mediaEvents.slice(index)
+      .filter(([event]) => event === 'playing').map(([, path]) => path.split('/').at(-1)), beforeTimer);
+    assert.deepEqual(timerClips, ['prepare.mp3', 'pulse.mp3']);
+  } finally { await context.close(); }
+});
+
+test('blocked audio surfaces an error while the timer still completes', async () => {
+  const context = await browser.newContext();
+  await context.addInitScript(() => {
+    Object.defineProperty(window, 'AudioContext', { value: undefined });
+    Object.defineProperty(window, 'webkitAudioContext', { value: undefined });
+    HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('Blocked by test', 'NotAllowedError'));
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(7000);
+  try {
+    await page.goto(url);
+    await button(page, 'Settings').click();
+    await button(page, 'Sound library').click();
+    await button(sheet(page), 'Preview Chime').click();
+    await sheet(page).getByText(/Audio preview couldn’t play/).waitFor();
+    await button(sheet(page), 'Close').click();
+    await button(page, 'Back').click();
+    await button(page, 'Timer').click();
+    await wheel(page, 'timer', 1, 0);
+    await wheel(page, 'timer', 2, 1);
+    await button(page, 'Start timer').click();
+    await page.getByText('Time is up', { exact: true }).waitFor();
+    await page.getByText(/Audio couldn’t play/).waitFor();
   } finally { await context.close(); }
 });

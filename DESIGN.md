@@ -1,6 +1,6 @@
 # Routine Timer — UI/UX Design Specification
 
-Version 1.3 | Approved feedback rounds 01 and 02
+Version 1.4 | Approved feedback rounds 01–03
 
 ## 1. Visual identity
 Modern, premium, playful. Apple-inspired intuitive interactions combined with colorful accents, balanced intensity, soft rounded corners and a permanent light appearance. Prioritize readable typography, generous spacing and simple navigation. No appearance customization or alternate timer display.
@@ -19,7 +19,7 @@ Preliminary palette (not locked implementation tokens):
 Use white surfaces, tinted cards and custom routine colors. Ensure contrast across all fill levels. Exact typography, dimensions, icons, shades and spacing require implementation review. The app name and icon are placeholders.
 
 ## 2. Navigation
-Two evenly spaced bottom tabs for Routines and Timer. Both main screens have a top-left Settings gear with a 44 px touch target and safe-area padding. Settings has a Back action and does not appear during active or paused sessions. Launch directly into the routine library; empty state offers Create routine. No onboarding or templates. Hide tabs during active sessions; session-related sheets remain available. Users must complete or end a session to navigate elsewhere inside the app. This restriction also applies while paused. OS navigation remains possible.
+Two evenly spaced bottom tabs for Routines and Timer. Both main screens have a top-right Settings gear with a 44 px touch target and safe-area padding. Settings has a Back action and does not appear during active or paused sessions. Launch directly into the routine library; empty state offers Create routine. No onboarding or templates. Hide tabs during active sessions; session-related sheets remain available. Users must complete or end a session to navigate elsewhere inside the app. This restriction also applies while paused. OS navigation remains possible.
 
 ## 3. Routine library
 Compact vertical list with All and Favorites views and a sort button on one row. Each row shows name, custom icon/color, total duration, activity count and favorite indicator. Tap row to open details. Start routines only from the details screen; no quick-start button on library rows. Add button opens editor. Support duplication, deletion and manual ordering per PRD.
@@ -28,7 +28,7 @@ Compact vertical list with All and Favorites views and a sort button on one row.
 Colorful header using routine color, icon, name, duration, activity count. Favorite and overflow actions. Read-only activity list with duration and markers tinted with the routine color; show note indicator rather than note text. Visually distinguish the five-second preparation and configured transitions. Separate Edit action. Sticky Start routine button remains visible while scrolling. The routine options menu shows Routine Settings, Duplicate and Delete in that order. Routine Settings opens the shared sheet and saves directly to the selected routine.
 
 ## 5. Routine editor
-Shared create/edit screen. Cancel and Save; manual commit, confirm discard of unsaved changes. Name, icon, color. Activity rows with drag handles, names, durations and edit affordances. The Add activity action appends a row. Allow activity duplication, deletion and reordering. Routine settings set transition delay, alerts, silent mode and speech options for the entire routine.
+Shared create/edit screen. Cancel and Save; manual commit, confirm discard of unsaved changes. Name, icon, color. Activity rows with drag handles, names, durations and edit affordances. The Add activity action appends a row. Allow activity duplication, deletion and reordering. Routine settings set transition delay, alerts and speech options for the entire routine.
 
 The activity bottom sheet has a name, duration wheels and optional notes. Done commits the activity to the draft and routine Save persists the draft. Activities use the routine’s color.
 
@@ -41,13 +41,15 @@ Preparation starts at five seconds and has no time-adjustment controls. Activiti
 Minimal animated checkmark, no confetti or trophies. Show routine name, actual session duration, completed activity count, Done and Repeat routine. Repeat starts immediately from original saved settings, not temporary session edits. Early ending (after confirmation) returns directly to library; no summary screen.
 
 ## 8. Standalone timer
-Setup: hours/minutes/seconds scroll wheels, favorite durations, built-in alert selection, vibration and Start. No labels, recent timers or spoken announcements. Favorite tap starts immediately. The timer runs once. Favorites store duration only and use current alert settings. Active view uses liquid countdown, original duration, elapsed time, pause/resume, ±10s, restart, End and precise time adjustment. No routine-only fields or tabs during session, including while paused. Automatic screen wake lock applies where supported. At final completion stay on timer screen at zero with time-up indication and Dismiss; no separate summary. Default turquoise is provisional.
+Setup: hours/minutes/seconds scroll wheels, favorite durations, built-in alert selection, an Enable sounds control, independent vibration and Start. No labels, recent timers or spoken announcements. Favorite tap starts immediately. The timer runs once. Favorites store duration only and use current alert settings. Active view uses liquid countdown, original duration, elapsed time, pause/resume, ±10s, restart, End and precise time adjustment. No routine-only fields or tabs during session, including while paused. Automatic screen wake lock applies where supported. At final completion stay on timer screen at zero with time-up indication and Dismiss; no separate summary. Default turquoise is provisional.
 
 ## 9. Session retention
 Routine completion uses the current session’s in-memory summary. A saved checkpoint supports interrupted sessions and is cleared when a session completes or ends.
 
-## 10. Settings
-Show Interface haptics and Sound library together. The built-in offline library has previews and a None option for alerts.
+## 10. Settings and alerts
+Show Interface haptics and Sound library together. The library groups the five bundled alert sounds under Sounds and the four bundled voices under Voices. An available local device voice has its own preview. Each preview uses the execution player. Voice previews use one sample phrase. Closing the library or starting another preview stops the previous preview. Show a short message when playback fails.
+
+Routine and standalone alerts start with Enable sounds, followed by the sound picker and independent vibration. Routine alerts also provide speech, voice, activity starts and completion. When sounds are off, hide sound and speech controls and retain their values.
 
 ## 11. Motion and feedback
 Gentle liquid waves; text fades and liquid refill between activities. Subtle button shrink on press, optional interface haptics, smooth bottom sheets, animated drag reordering, favorite heart animation and minimal animated checkmark. No animation may delay timer progression, alerts or user controls. Respect system reduced-motion preferences as a proposed accessibility baseline. Exact animation durations and easing are not approved yet. Avoid excessive motion and battery usage.

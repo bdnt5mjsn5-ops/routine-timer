@@ -1,5 +1,13 @@
 # Changelog
 
+## Feedback Round 03
+
+- Replaced event-time tones with five bundled sound files and four consistent prerecorded voice profiles. Optional Device voice speaks custom activity names and durations locally, with bundled fallback for start failures.
+- Added a shared foreground media player with gesture activation, bounded fallback, cancellation, diagnostics, and cached audio ranges.
+- Replaced the routine and timer Silent Mode toggle with Enable sounds. Vibration is independent. New routines default to Chime, Female — Calm, and enabled alerts.
+- Expanded the Sound library with voice previews and moved the application Settings gear to the top right.
+- Upgraded storage to schema 4. Legacy Silent Mode choices become the audible master setting, Bloom maps to Zen, and explicitly chosen older voices remain local-only preferences.
+
 ## Feedback Round 02
 
 - Added direct Routine Settings access above Duplicate and Delete. Moved application Settings to a top-left gear on Routines and Timer, leaving two bottom tabs.

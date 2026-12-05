@@ -1,6 +1,6 @@
 # Routine Timer — Product Requirements Document
 
-**Version:** 1.5 (approved feedback rounds 01 and 02)
+**Version:** 1.6 (approved feedback rounds 01–03)
 
 **Working name:** Routine Timer  
 **Stage:** Initial feasibility complete; design decisions confirmed; technical planning underway
@@ -38,7 +38,10 @@ Standard display only initially. Include routine name, current activity name, cu
 - Completion: minimal checkmark, routine name, actual duration, completed activity count, Done and Repeat. Repeat starts a new session from saved settings. Early ending returns directly to the library.
 
 ## 5. Audio and feedback
-Optional and customizable sound alerts, spoken countdowns, vibration and silent mode. Provide spoken announcements of activity names and durations, remaining time at five seconds when speech is enabled and silent mode is off and routine completion. Allow enabling/disabling announcements and choosing available voices. No controls for speaking speed or voice volume, and no spoken announcements of upcoming activities. Prefer offline device text-to-speech where feasible; actual voice availability must be validated on both platforms; background behavior is deferred.
+- Enable sounds is the audible master control for routine and standalone alerts. Turning it off preserves subordinate choices and suppresses audible output. Vibration and interface haptics are independent.
+- New routines enable sounds, vibration, speech, activity starts and routine completion by default. Chime and Female — Calm are the defaults. Existing explicit choices persist through migration.
+- Routines use five seconds as the sole remaining-time cue. Speech covers preparation, the next activity when it begins, timed transitions and completion. Four bundled English voices provide consistent fixed phrases. When a local synthesizer voice is available, Device voice can speak activity names and durations. If it cannot start, use a fixed bundled phrase. Standalone timers provide alert sounds and vibration.
+- Use foreground media playback shared with previews. Route through the Audio Session playback category where supported. The target is foreground operation under iPhone Silent Mode and Focus, subject to physical-device verification. Keep user media volume and output unchanged. Background and locked-screen execution and compatibility with other media remain deferred.
 
 ## 6. Reliability and interruptions
 - Initial scope: foreground execution in an installed, offline-first Progressive Web App (PWA), hosted on GitHub Pages. iPhone-first testing; Android compatibility remains a goal, not a verified result.
@@ -57,7 +60,7 @@ The completion summary is temporary and shows actual duration and completed acti
 ## 9. Design and accessibility
 One permanent light design. No dark mode, system-theme switching, custom app accent settings, landscape support, keep-awake setting or dedicated larger-text setting requested. No extra display mode initially. Baseline legibility, accessible controls and platform accessibility compatibility should still be evaluated; do not intentionally disable system accessibility without review. Approved direction: modern, premium, playful; balanced colors, soft corners, two tabs (Routines and Timer). See DESIGN.md; exact design tokens remain preliminary.
 
-A top-left gear on both main screens opens application Settings with interface haptics and a built-in offline sound library with previews. A Back action returns to the screen that opened it. No imported sounds, help, feedback, privacy or about screens initially. First launch opens empty library directly; no onboarding. Public-release privacy obligations remain to be reviewed.
+A top-right gear on both main screens opens application Settings with interface haptics and a built-in offline Sound library with sound and voice previews. A Back action returns to the screen that opened it. No imported sounds, help, feedback, privacy or about screens initially. First launch opens empty library directly; no onboarding. Public-release privacy obligations remain to be reviewed.
 
 ## 10. Data and business model
 Local storage, offline-first, no accounts, advertisements or subscriptions initially. No backend or cloud service required by current product scope. Consider import/export, backups and cloud synchronization later. Review privacy and data retention before any public release or account features.
@@ -79,7 +82,7 @@ All confirmed features remain intended for the personal-use product except the e
 - Routines prepare for five seconds, run their activities once and automatically honor configured delays.
 - Temporary playback edits leave saved routines unchanged.
 - Starting another session is impossible during an active session via normal in-app navigation.
-- Voice, sound and vibration use routine settings. Speech uses a single five-second remaining-time cue.
+- Voice and sound follow Enable sounds and their individual routine settings. Vibration is independent. The five-second cue plays once per phase. Asset playback, offline cache and foreground iPhone audio are verified separately.
 - Standalone timers finish after a single countdown and can be restarted manually.
 - The routine completion summary shows actual duration and completed activity count. Duration excludes pauses and includes preparation and transitions. Ending early returns directly to the library.
 - Library starts routines only from details; paused sessions prevent in-app navigation.

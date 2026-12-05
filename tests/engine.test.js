@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Countdown, routineSession, timerSession } from '../app/engine.js';
-import { deliver } from '../app/feedback.js';
 import { duplicateRoutine, MAX_ACTIVITIES, newActivity, newRoutine, newTimer, routineStats, validateRoutine } from '../app/model.js';
 import { freshData, readData, saveData, STORE_KEY } from '../app/storage.js';
 
@@ -135,13 +134,14 @@ test('schemas 1 and 2 flatten groups once in order and retain app preferences', 
       vibration: true, speech: true, voice: 'voice', announceCompletion: false, silent: true }),
     favorite: true, color: '#243344', icon: 'sun', category: 'legacy' };
   for (const version of [1, 2]) {
+    delete routine.settings.enableSounds;
     const timer = { ...newTimer(), duration: 42, favorites: [42, 180], repeat: 'forever', count: 2, vibration: true };
     const disk = new MemoryStorage();
     disk.setItem(STORE_KEY, JSON.stringify({ version, routines: [routine], timer, settings: { haptics: true },
       categories: [{ id: 'legacy' }], history: [{ id: 'old-session' }], active: null }));
     const migrated = readData(disk);
     const raw = disk.getItem(STORE_KEY);
-    assert.equal(migrated.version, 3);
+    assert.equal(migrated.version, 4);
     assert.equal(migrated.routines[0].name, routine.name);
     assert.equal(migrated.routines[0].color, routine.color);
     assert.equal(migrated.routines[0].icon, routine.icon);
@@ -149,8 +149,8 @@ test('schemas 1 and 2 flatten groups once in order and retain app preferences', 
     assert.deepEqual(migrated.routines[0].items, [
       { id: a.id, name: 'A', duration: 3, notes: 'keep' }, b, c,
     ]);
-    assert.deepEqual(migrated.routines[0].settings, { delay: 2, sound: 'bloom', vibration: true, speech: true,
-      voice: 'voice', announceActivity: true, announceCompletion: false, silent: true });
+    assert.deepEqual(migrated.routines[0].settings, { delay: 2, sound: 'zen', vibration: true, speech: true,
+      voice: 'device', deviceVoiceURI: 'voice', announceActivity: true, announceCompletion: false, enableSounds: false });
     assert.deepEqual(migrated.timer, { ...newTimer(), duration: 42, favorites: [42, 180], vibration: true });
     assert.equal(migrated.settings.haptics, true);
     assert.deepEqual(JSON.parse(raw), migrated);
@@ -244,33 +244,55 @@ test('legacy standalone repetition ends after the current countdown, and manual 
   assert.equal(e.drainEvents().filter((event) => event.type === 'boundary').length, 1);
 });
 
-test('five seconds is the only running cue, with speech disabled or silent yielding none', () => {
-  for (const settings of [{ speech: true }, { speech: false }, { speech: true, silent: true }]) {
+test('five seconds is the only running cue, with speech or sounds disabled yielding none', () => {
+  for (const settings of [{ speech: true }, { speech: false }, { speech: true, enableSounds: false }]) {
     const e = new Countdown(routineSession(fixture([activity('A', 12)], { ...settings, cues: [10, 3, 1] })), 0);
     e.advance(5000);
     e.drainEvents();
     for (const now of [7000, 11990, 12000, 14000, 16000]) e.advance(now);
-    assert.deepEqual(e.drainEvents().map((event) => event.cue), settings.speech && !settings.silent ? [5] : []);
+    assert.deepEqual(e.drainEvents().map((event) => event.cue), settings.speech && settings.enableSounds !== false ? [5] : []);
   }
 });
 
-test('a five-second activity speaks the cue at start even when activity names are disabled', () => {
-  const messages = [];
-  globalThis.document = { visibilityState: 'visible' };
-  globalThis.SpeechSynthesisUtterance = class {
-    constructor(text) { this.text = text; }
-  };
-  globalThis.speechSynthesis = { getVoices: () => [], cancel() {}, speak: (event) => messages.push(event.text) };
-  try {
-    const e = new Countdown(routineSession(fixture([activity('A', 5)], { speech: true, announceActivity: false })), 0);
-    e.advance(5000);
-    deliver(e.drainEvents(), e.state);
-    assert.deepEqual(messages, ['5 seconds remaining']);
-  } finally {
-    delete globalThis.document;
-    delete globalThis.SpeechSynthesisUtterance;
-    delete globalThis.speechSynthesis;
-  }
+test('marks a five-second activity cue at start and never replays it on pause or adjust', () => {
+  const e = new Countdown(routineSession(fixture([activity('A', 5)])), 0);
+  e.advance(5000);
+  assert.equal(e.drainEvents().at(-1).cue, true);
+  e.command('pause', 5000);
+  const disk = new MemoryStorage();
+  saveData(disk, { ...freshData(), active: e.state });
+  const resumed = new Countdown(readData(disk).active, 9000);
+  resumed.command('resume', 9000);
+  assert.deepEqual(resumed.drainEvents(), []);
+  resumed.command('adjust', 9000, 2);
+  resumed.advance(11000);
+  assert.deepEqual(resumed.drainEvents(), []);
+});
+
+test('new routine alerts default on and version 3 preserves explicit alert choices', () => {
+  const routine = fixture();
+  assert.deepEqual(routine.settings, { delay: 0, enableSounds: true, sound: 'chime', speech: true,
+    voice: 'female-calm', deviceVoiceURI: '', announceActivity: true, announceCompletion: true, vibration: true });
+  const disk = new MemoryStorage();
+  const settings = { delay: 3, sound: 'none', silent: true, speech: false, voice: '', announceActivity: false,
+    announceCompletion: true, vibration: true };
+  const timer = { sound: 'bloom', silent: false, vibration: false, favorites: [5, 20] };
+  const active = { ...routineSession(routine), settings };
+  disk.setItem(STORE_KEY, JSON.stringify({ ...freshData(), version: 3, routines: [{ ...routine, settings }], timer, active }));
+  const migrated = readData(disk);
+  const saved = migrated.routines[0].settings;
+  assert.equal(saved.enableSounds, false);
+  assert.equal(saved.speech, false);
+  assert.equal(saved.vibration, true);
+  assert.equal(saved.sound, 'none');
+  assert.equal(saved.voice, 'female-calm');
+  assert.equal(saved.announceActivity, false);
+  assert.equal(saved.delay, 3);
+  assert.equal(migrated.active.status, 'paused');
+  assert.deepEqual(migrated.active.settings, saved);
+  assert.equal(migrated.timer.enableSounds, true);
+  assert.equal(migrated.timer.sound, 'zen');
+  assert.deepEqual(migrated.timer.favorites, [5, 20]);
 });
 
 test('invalid durations and oversized routines cannot start', () => {
@@ -289,9 +311,9 @@ test('malformed snapshots are rejected and newer databases are preserved', () =>
   db.active.plan[0].duration = -1;
   saveData(disk, db);
   assert.equal(readData(disk).active, null);
-  disk.setItem(STORE_KEY, '{"version":4}');
+  disk.setItem(STORE_KEY, '{"version":5}');
   assert.throws(() => readData(disk), /cannot read/);
-  assert.equal(disk.getItem(STORE_KEY), '{"version":4}');
+  assert.equal(disk.getItem(STORE_KEY), '{"version":5}');
 });
 
 test('duplicated routines have their own identity and independently editable activities', () => {

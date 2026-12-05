@@ -1,6 +1,6 @@
 import { clock, lengthText, PREPARATION_SECONDS, routineStats, SOUNDS } from './model.js';
-import { action, accent, badge, dataId, durationControl, emptyState, esc, icon, iconButton, icons, input,
-  soundPicker, swatches, toggle, toolRow } from './components.js';
+import { action, accent, alertFields, availableVoices, badge, dataId, durationControl, emptyState, esc, icon, iconButton, icons, input,
+  swatches, toggle, toolRow } from './components.js';
 
 const primary = (id, label, glyph = '', extra = '') => action(id, label,
   `class="button primary" ${extra}`, `${glyph ? icon(glyph, 19) : ''}${esc(label)}`);
@@ -16,7 +16,7 @@ export function nav(tab) {
 }
 
 function brand() {
-  return `<div class="brand">${action('app-settings', 'Settings', 'class="icon-button settings-gear" title="Settings"', icon('settings', 19))}<span class="brand-mark">${icon('logo', 20)}</span><span>Routine Timer</span></div>`;
+  return `<div class="brand"><span class="brand-mark">${icon('logo', 20)}</span><span>Routine Timer</span>${action('app-settings', 'Settings', 'class="icon-button settings-gear" title="Settings"', icon('settings', 19))}</div>`;
 }
 
 function heading(title, text = '', button = '') {
@@ -147,11 +147,9 @@ export function timerSetup(timer, message) {
     </section>
     <div class="section-heading"><h2>Favorite durations</h2>${timer.favorites.length ? action('manage-favorites', 'Edit', 'class="text-button"') : ''}</div>
     ${favorites ? `<div class="favorites-list">${favorites}</div>` : '<p class="inline-empty">Tap the heart to save this duration.</p>'}
-    <div class="section-heading"><h2>Timer settings</h2></div>
+    <div class="section-heading"><h2>Alerts</h2></div>
     <div class="form-section">
-      ${soundPicker('sound', timer.sound)}
-      ${toggle('vibration', 'Vibration', timer.vibration)}
-      ${toggle('silent', 'Silent mode', timer.silent)}
+      ${alertFields(timer)}
     </div></div>`;
 }
 
@@ -227,8 +225,21 @@ export function completion(session) {
   </section></div>`;
 }
 
+function audioLibraryRows(entries, preview, glyph) {
+  return entries.map(([id, label]) =>
+    `<div class="sound-row"><span class="tool-icon">${icon(glyph, 19)}</span><strong>${esc(label)}</strong>
+    ${iconButton(preview, `Preview ${label}`, 'play', dataId(id))}</div>`).join('');
+}
+
+export function voiceRows(deviceOnly = false) {
+  const voices = availableVoices().filter(([key]) => !deviceOnly || key === 'device');
+  return audioLibraryRows(voices, 'preview-library-voice', 'sound');
+}
+
 export function soundRows() {
-  return `<div class="sound-list">${Object.entries(SOUNDS).map(([id, label]) =>
-    `<div class="sound-row"><span class="tool-icon">${icon(id === 'none' ? 'close' : 'sound', 19)}</span><strong>${label}</strong>
-    ${id === 'none' ? '' : iconButton('preview-sound', `Preview ${label}`, 'play', dataId(id))}</div>`).join('')}</div>`;
+  const sounds = Object.entries(SOUNDS).filter(([id]) => id !== 'none');
+  return `<div class="audio-library">
+    <section><h3>Sounds</h3><div class="sound-list">${audioLibraryRows(sounds, 'preview-sound', 'sound')}</div></section>
+    <section><h3>Voices</h3><div class="sound-list" data-voice-library>${voiceRows()}</div></section>
+    </div>`;
 }

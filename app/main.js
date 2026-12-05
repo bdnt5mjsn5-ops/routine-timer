@@ -2,7 +2,8 @@ import { activityFrom, clock, colorOf, duplicateRoutine, newActivity,
   newRoutine, routineFrom, uid, validateRoutine } from './model.js';
 import { Countdown, routineSession, timerSession } from './engine.js';
 import { freshData, readData, saveData, STORE_KEY } from './storage.js';
-import { deliver, previewSound, setWakeLock, stopFeedback, unlockAudio, vibrate } from './feedback.js';
+import { deliver, setWakeLock, stopFeedback, vibrate } from './feedback.js';
+import { activateAudio, getLocalVoice, previewSound, previewVoice, setAudioFailureHandler, stopPreview } from './audio.js';
 import { dataId, durationValue, esc, iconButton, refreshVoicePicker, toolRow } from './components.js';
 import { captureForm, enableReordering, mountWheels, move } from './interactions.js';
 import * as view from './views.js';
@@ -144,11 +145,12 @@ function updateClock() {
 }
 
 function openSheet(title, content, context = {}) {
+  stopPreview();
   if (!sheet.open) sheetTrigger = document.activeElement;
   sheetContext = context;
   sheet.innerHTML = `<div class="sheet-handle" aria-hidden="true"></div>
     <header class="sheet-header"><h2 id="sheet-title" tabindex="-1">${esc(title)}</h2>${iconButton('close-sheet', 'Close', 'close')}</header>
-    <div class="sheet-content">${content}</div>`;
+    <div class="sheet-content"><p class="error" data-audio-status role="status" hidden></p>${content}</div>`;
   if (!sheet.open) sheet.showModal();
   document.body.classList.add('sheet-open');
   mountWheels(sheet);
@@ -156,6 +158,7 @@ function openSheet(title, content, context = {}) {
 }
 
 function closeSheet(restoreFocus = true) {
+  stopPreview();
   if (sheet.open) sheet.close();
   document.body.classList.remove('sheet-open');
   confirmation = null;
@@ -302,11 +305,17 @@ async function recover() {
   } finally { acquiring = false; }
 }
 
+function hasAudio(session) {
+  const { enableSounds, sound, speech } = session.settings;
+  return enableSounds && (sound !== 'none' || (session.kind === 'routine' && speech));
+}
+
 async function start(getSession) {
   if (engine || acquiring || remoteSession || document.visibilityState !== 'visible') return;
-  const unlocked = unlockAudio();
   acquiring = true;
   try {
+    const session = getSession();
+    const activation = hasAudio(session) ? activateAudio() : Promise.resolve();
     if (!(await acquireLease())) {
       remoteSession = true;
       render(true);
@@ -323,7 +332,6 @@ async function start(getSession) {
       await recover();
       return;
     }
-    const session = getSession();
     const now = performance.now();
     engine = new Countdown(session, now);
     if (session.kind === 'routine') {
@@ -338,7 +346,7 @@ async function start(getSession) {
     engine.announce();
     const events = engine.drainEvents();
     const phase = session.phase;
-    void unlocked.then(() => {
+    void activation.then(() => {
       if (engine?.state.id === session.id && engine.state.status === 'running' &&
         engine.state.phase === phase && engine.state.index === 0) deliver(events, session);
     });
@@ -421,8 +429,8 @@ function advance(operation, value, audio = true) {
 
 function playToggle() {
   const resuming = engine.state.status === 'paused';
-  if (resuming) void unlockAudio();
-  else stopFeedback();
+  if (resuming && hasAudio(engine.state)) void activateAudio();
+  if (!resuming) stopFeedback();
   advance(resuming ? 'resume' : 'pause');
   void setWakeLock(engine?.state.status === 'running');
   app.querySelector('[data-action="play-toggle"]')?.focus({ preventScroll: true });
@@ -534,7 +542,18 @@ const handlers = {
   'delete-edited-activity': () => removeItem(),
   'close-sheet': () => closeSheet(),
   'confirm-sheet': () => { const next = confirmation; confirmation = null; next?.(); },
-  'preview-sound': (button) => void previewSound(pendingSound(button)),
+  'preview-sound': (button) => {
+    clearAudioStatus();
+    void previewSound(pendingSound(button));
+  },
+  'preview-voice': (button) => {
+    clearAudioStatus();
+    void previewVoice(button.closest('.voice-field').querySelector('select').value, button.dataset.id);
+  },
+  'preview-library-voice': (_, id) => {
+    clearAudioStatus();
+    void previewVoice(id);
+  },
   'start-routine': (_, id) => startRoutine(id),
   'start-timer': () => startTimer(durationValue(app, 'timer')),
   'start-favorite': (_, id) => startTimer(Number(id)),
@@ -575,9 +594,9 @@ const handlers = {
       if (engine && engine.state.status !== 'done') finishSession('ended');
     }),
   'retry-recovery': () => void recover(),
-  'completion-done': () => { result = null; goRoot('routines'); },
+  'completion-done': () => { stopFeedback(); result = null; goRoot('routines'); },
   'repeat-routine': () => startRoutine(result.routineId),
-  'dismiss-timer': () => { engine = null; goRoot('timer'); },
+  'dismiss-timer': () => { stopFeedback(); engine = null; goRoot('timer'); },
   'sound-library': () => openSheet('Sound library', sheets.soundRows()),
 };
 
@@ -594,7 +613,7 @@ document.addEventListener('click', (event) => {
   if (!button || button.disabled) return;
   const id = button.dataset.action;
   if (!Object.hasOwn(handlers, id) || !canUse(id)) return;
-  if (db.settings.haptics && !engine?.rules.silent) vibrate(12);
+  if (db.settings.haptics) vibrate(12);
   handlers[id](button, button.dataset.id);
 });
 
@@ -628,7 +647,8 @@ sheet.addEventListener('submit', (event) => {
       const routine = context.id ? db.routines.find((entry) => entry.id === context.id) : draft;
       if (!routine) return;
       routine.settings = { delay: durationValue(form, 'delay'), sound: values.value('sound'),
-        vibration: values.checked('vibration'), silent: values.checked('silent'), speech: values.checked('speech'),
+        vibration: values.checked('vibration'), enableSounds: values.checked('enableSounds'), speech: values.checked('speech'),
+        deviceVoiceURI: routine.settings.deviceVoiceURI || '',
         voice: values.value('voice'), announceActivity: values.checked('announceActivity'),
         announceCompletion: values.checked('announceCompletion') };
       if (context.id) persist();
@@ -664,7 +684,7 @@ app.addEventListener('change', (event) => {
     db.settings.haptics = input.checked;
     if (input.checked) vibrate(12);
     persist();
-  } else if (page === 'root' && tab === 'timer' && !engine && ['sound', 'vibration', 'silent'].includes(input.name)) {
+  } else if (page === 'root' && tab === 'timer' && !engine && ['sound', 'vibration', 'enableSounds'].includes(input.name)) {
     db.timer[input.name] = input.type === 'checkbox' ? input.checked : input.value;
     persist();
   }
@@ -682,7 +702,43 @@ function markCustomColor(input) {
   custom.classList.toggle('is-custom', active);
 }
 
+function clearAudioStatus() {
+  const status = sheet.querySelector('[data-audio-status]');
+  if (status) status.hidden = true;
+}
+
+function syncAudioControls(event) {
+  const input = event.target;
+  if (input.name === 'enableSounds') {
+    const root = sheet.contains(input) ? sheet : app;
+    for (const options of root.querySelectorAll('[data-audio-options]')) options.hidden = !input.checked;
+    if (!input.checked) stopPreview();
+    clearAudioStatus();
+  } else if (input.name === 'sound') {
+    const preview = input.closest('.sound-field')?.querySelector('button');
+    if (preview) preview.disabled = input.value === 'none';
+    stopPreview();
+    clearAudioStatus();
+  } else if (input.name === 'voice') {
+    stopPreview();
+    clearAudioStatus();
+  }
+}
+
+setAudioFailureHandler((category) => {
+  const message = category === 'preview' ? 'Audio preview couldn’t play. Tap Preview to try again.' :
+    (engine?.state.status === 'running' ? 'Audio couldn’t play. Pause and tap Resume to try again.' :
+      'Audio couldn’t play. Try a preview in Settings.');
+  const status = sheet.open && sheet.querySelector('[data-audio-status]');
+  if (status) {
+    status.hidden = false;
+    status.textContent = message;
+  } else notify(message);
+});
+
 app.addEventListener('change', (event) => markCustomColor(event.target));
+app.addEventListener('change', syncAudioControls);
+sheet.addEventListener('change', syncAudioControls);
 function onMove(scope, id, target) {
   const items = scope === 'library' ? db.routines : draft?.items;
   if (!items) return;
@@ -694,9 +750,13 @@ function onMove(scope, id, target) {
 enableReordering(app, onMove);
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') interrupt();
+  if (document.visibilityState === 'hidden') {
+    stopFeedback();
+    interrupt();
+  }
 });
 window.addEventListener('pagehide', () => {
+  stopFeedback();
   interrupt();
   freeLease();
 });
@@ -746,4 +806,11 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* First load remains usable if caching is unavailable. */ });
 }
 
-globalThis.speechSynthesis?.addEventListener('voiceschanged', () => refreshVoicePicker(sheet));
+getLocalVoice();
+globalThis.speechSynthesis?.addEventListener?.('voiceschanged', () => {
+  refreshVoicePicker(sheet);
+  const library = sheet.open && sheet.querySelector('[data-voice-library]');
+  if (library && !library.querySelector('[data-id="device"]') && getLocalVoice()) {
+    library.insertAdjacentHTML('beforeend', view.voiceRows(true));
+  }
+});

@@ -11,7 +11,7 @@ export function routineSession(routine) {
   return {
     id: uid(), kind: 'routine', routineId: routine.id, name: routine.name, icon: routine.icon, color: routine.color,
     settings: routineSettingsFrom(routine.settings), plan: routine.items.map(activityFrom), index: 0, completed: [],
-    phase: 'preparation', status: 'running',
+    phase: 'preparation', status: 'running', cuePlayed: false,
     originalMs: duration, phaseElapsed: 0, remaining: duration, elapsed: 0,
   };
 }
@@ -58,7 +58,10 @@ export class Countdown {
 
   announce() {
     if (this.state.kind === 'routine') {
-      this.events.push({ type: 'start', phase: this.state.phase, rules: this.rules, activity: this.activity, originalMs: this.state.originalMs });
+      const { phase, originalMs, remaining, cuePlayed } = this.state;
+      const cue = !cuePlayed && remaining === CUE_MS && originalMs === CUE_MS;
+      if (cue) this.state.cuePlayed = true;
+      this.events.push({ type: 'start', phase, rules: this.rules, activity: this.activity, originalMs, cue });
     }
   }
 
@@ -75,9 +78,11 @@ export class Countdown {
       s.remaining -= used;
       delta -= used;
       if (s.remaining > 0) {
-        if (s.kind === 'routine' && s.settings.speech && !s.settings.silent &&
-          before > CUE_MS && s.remaining <= CUE_MS && s.remaining > CUE_MS - 850) {
-          this.events.push({ type: 'cue', cue: SPOKEN_CUE_SECONDS, rules: s.settings });
+        if (s.kind === 'routine' && !s.cuePlayed && before > CUE_MS && s.remaining <= CUE_MS) {
+          s.cuePlayed = true;
+          if (s.settings.enableSounds && s.settings.speech && s.remaining > CUE_MS - 850) {
+            this.events.push({ type: 'cue', cue: SPOKEN_CUE_SECONDS, rules: s.settings });
+          }
         }
         break;
       }
@@ -87,13 +92,13 @@ export class Countdown {
   }
 
   phase(phase, duration) {
-    Object.assign(this.state, { phase, originalMs: duration, remaining: duration, phaseElapsed: 0 });
+    Object.assign(this.state, { phase, originalMs: duration, remaining: duration, phaseElapsed: 0, cuePlayed: false });
   }
 
   finishPhase() {
     const s = this.state;
     if (s.kind === 'timer') {
-      this.events.push({ type: 'boundary', rules: s.settings });
+      this.events.push({ type: 'boundary', rules: s.settings, elapsed: s.elapsed });
       this.finish();
       return;
     }
@@ -104,7 +109,7 @@ export class Countdown {
       else this.finish();
     } else {
       if (!s.completed.includes(s.index)) s.completed.push(s.index);
-      this.events.push({ type: 'boundary', rules: this.rules });
+      this.events.push({ type: 'boundary', rules: this.rules, elapsed: s.elapsed });
       if (!this.next) this.finish();
       else this.startTransition();
     }
