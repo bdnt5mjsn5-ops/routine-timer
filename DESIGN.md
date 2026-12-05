@@ -1,25 +1,32 @@
 # Routine Timer — UI/UX Design Specification
 
-Version 1.4 | Approved feedback rounds 01–03
+Version 1.5 | Approved feedback rounds 01–04
 
 ## 1. Visual identity
-Modern, premium, playful. Apple-inspired intuitive interactions combined with colorful accents, balanced intensity, soft rounded corners and a permanent light appearance. Prioritize readable typography, generous spacing and simple navigation. No appearance customization or alternate timer display.
+Routine Timer uses a permanent light appearance. The Coinova reference informs the geometric typography, compact white cards, softly rounded corners, selective gradient surfaces and clear selected-tab treatment. Use these visual cues in the existing Routine Timer layouts and keep the established navigation, control order and workflows.
 
-Preliminary palette (not locked implementation tokens):
+| Color | Hex | Role |
+| --- | --- | --- |
+| Ocean Blue | `#4D8CC2` | App mark, standalone timer accent and icon tints |
+| Sky Blue | `#98CAFB` | Standalone liquid gradient and cool highlights |
+| Ice Blue | `#C3E1FD` | Selected tabs, duration wheels and cool surfaces |
+| Blush Pink | `#FEC3D9` | Warm end of the standalone liquid gradient and soft accents |
+| Rose Pink | `#FE98BD` | Filled favorite marks and warm highlights |
+| Vibrant Pink | `#FD6CA3` | Accent tint in the routine library empty state |
+| White | `#FFFFFF` | Cards, bottom navigation, menus and sheets |
+| Soft off-white | `#F5F5F7` | Canvas and browser chrome |
+| Primary ink | `#161616` | Titles, labels and countdowns |
+| Secondary ink | `#51535D` | Body copy and supporting labels |
+| Action blue | `#245A8F` | Primary buttons with white labels |
+| Dark pink | `#A22454` | Favorite and voice-preview icons |
 
-| Role | Hex |
-|---|---|
-| Deep midnight / text | #052731 |
-| Deep teal / actions | #035E70 |
-| Turquoise / progress | #05B1B8 |
-| Electric mint / positive feedback | #00F5C3 |
-| Pink / accent | #FF497C |
-| Soft white / background | #F5F8F8 |
-
-Use white surfaces, tinted cards and custom routine colors. Ensure contrast across all fill levels. Exact typography, dimensions, icons, shades and spacing require implementation review. The app name and icon are placeholders.
+- Use locally bundled Plus Jakarta Sans, with system sans-serif fallback for characters outside the bundled subsets. Use heavier, tightly tracked headings, larger tabular countdowns, and medium body weights. Use consistent numeral widths in session metrics and duration wheels.
+- Use 18 px screen gutters and 16 px on the narrowest layouts. Standard cards use 18 px corners, inset cards use 12 px, primary buttons use 14 px, and sheets use 23 px at the top. Use fine borders and shallow shadows to separate surfaces. Primary actions are typically 50 px high and interactive controls provide 44 px hit areas where practical. Keep form fields and duration wheels readable when the keyboard is open.
+- Concentrate gradients in the existing library empty state, routine detail header, liquid countdown and completion mark. Selected routine colors tint the routine header, progress and liquid fill. Use dark copy on tinted surfaces, including when the selected routine color is black. The standalone countdown uses blue-to-pink liquid.
+- Apply the same field, button, card and row treatments to routine creation and editing, settings, alert toggles, Sound library previews, duration wheels, dialogs and bottom sheets. Give keyboard focus a visible blue outline and allow long titles to wrap.
 
 ## 2. Navigation
-Two evenly spaced bottom tabs for Routines and Timer. Both main screens have a top-right Settings gear with a 44 px touch target and safe-area padding. Settings has a Back action and does not appear during active or paused sessions. Launch directly into the routine library; empty state offers Create routine. No onboarding or templates. Hide tabs during active sessions; session-related sheets remain available. Users must complete or end a session to navigate elsewhere inside the app. This restriction also applies while paused. OS navigation remains possible.
+Two evenly spaced bottom tabs for Routines and Timer sit in a white bar with a light border, blue active icon and a soft selection tint. Both main screens have a top-right Settings gear with a 44 px touch target and safe-area padding. Settings has a Back action and does not appear during active or paused sessions. Launch directly into the routine library; empty state offers Create routine. No onboarding or templates. Hide tabs during active sessions; session-related sheets remain available. Users must complete or end a session to navigate elsewhere inside the app. This restriction also applies while paused. OS navigation remains possible.
 
 ## 3. Routine library
 Compact vertical list with All and Favorites views and a sort button on one row. Each row shows name, custom icon/color, total duration, activity count and favorite indicator. Tap row to open details. Start routines only from the details screen; no quick-start button on library rows. Add button opens editor. Support duplication, deletion and manual ordering per PRD.
@@ -41,7 +48,7 @@ Preparation starts at five seconds and has no time-adjustment controls. Activiti
 Minimal animated checkmark, no confetti or trophies. Show routine name, actual session duration, completed activity count, Done and Repeat routine. Repeat starts immediately from original saved settings, not temporary session edits. Early ending (after confirmation) returns directly to library; no summary screen.
 
 ## 8. Standalone timer
-Setup: hours/minutes/seconds scroll wheels, favorite durations, built-in alert selection, an Enable sounds control, independent vibration and Start. No labels, recent timers or spoken announcements. Favorite tap starts immediately. The timer runs once. Favorites store duration only and use current alert settings. Active view uses liquid countdown, original duration, elapsed time, pause/resume, ±10s, restart, End and precise time adjustment. No routine-only fields or tabs during session, including while paused. Automatic screen wake lock applies where supported. At final completion stay on timer screen at zero with time-up indication and Dismiss; no separate summary. Default turquoise is provisional.
+Setup: hours/minutes/seconds scroll wheels, favorite durations, built-in alert selection, an Enable sounds control, independent vibration and Start. No labels, recent timers or spoken announcements. Favorite tap starts immediately. The timer runs once. Favorites store duration only and use current alert settings. Active view uses liquid countdown, original duration, elapsed time, pause/resume, ±10s, restart, End and precise time adjustment. No routine-only fields or tabs during session, including while paused. Automatic screen wake lock applies where supported. At final completion stay on timer screen at zero with time-up indication and Dismiss; no separate summary. Standalone liquid uses Ice Blue, Sky Blue and Blush Pink with Ocean Blue accents.
 
 ## 9. Session retention
 Routine completion uses the current session’s in-memory summary. A saved checkpoint supports interrupted sessions and is cleared when a session completes or ends.

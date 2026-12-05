@@ -1,5 +1,11 @@
 # Changelog
 
+## Feedback Round 04
+
+- Refined the existing light interface with a six-color blue and pink palette, compact cards, stronger typography, quieter borders and shadows, and updated tabs, buttons, settings, wheels and sheets.
+- Restyled the liquid timer with tabular numerals and a blue-to-pink standalone fill. Routine sessions still use the selected routine color.
+- Bundled Plus Jakarta Sans under SIL OFL 1.1 and refreshed the production service worker to cache the fonts and redesigned assets for offline use.
+
 ## Feedback Round 03
 
 - Replaced event-time tones with five bundled sound files and four consistent prerecorded voice profiles. Optional Device voice speaks custom activity names and durations locally, with bundled fallback for start failures.

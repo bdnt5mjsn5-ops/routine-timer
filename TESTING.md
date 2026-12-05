@@ -6,6 +6,13 @@ Run `npm test` for deterministic engine, storage and audio tests and `npm run bu
 
 Engine tests require exact millisecond results on scripted monotonic timestamps. The UI rounds remaining time up and elapsed time down to whole seconds. For device testing, compare a foreground five-minute countdown with a separate clock and expect a one-second or smaller display difference at the finish. Allow about one second of checkpoint granularity after sudden termination.
 
+## Recorded results for Feedback Round 04
+
+- **22 unit tests and seven production Chromium scenarios passed** under the `/routine-timer/` path. These exercised routine and standalone countdowns, bundled sounds and spoken announcements, session recovery, older saved data and service worker updates. The build precached 64 assets.
+- The offline browser scenario reloads from the service worker, checks the computed font family and equal widths for all ten countdown digits, loads a representative character from each of the four WOFF2 subsets using the Font Loading API, and verifies that the same-origin font URLs return `200` with the `font/woff2` MIME type.
+- Reviewed 24 screenshot states using Chromium at 430 × 932 CSS px and at 320 px wide. Coverage included the routines library, details, routine settings, editor, activity sheets, preparation, running and paused sessions, completion, Timer and favorites, app settings, sound and voice previews, and confirmations. Narrow viewport checks covered long names and the 99:59:59 countdown. Also checked horizontal bounds, duration-wheel keyboard input, equal tab widths, the Settings target and routine color inheritance.
+- A physical iPhone pass is pending. On a Home Screen installation, check safe areas with the keyboard closed and open, sheet scrolling, control reach, long titles and wide countdowns. Load the app online once, close and reopen it in Airplane Mode, and compare the heading and countdown weight with the online view. Check Reduce Motion in iOS and run the audio checklist below.
+
 ## Recorded results for Feedback Round 03
 
 - **22 unit tests passed.** The audio stubs verified gesture initialization, reuse of one media element, Audio Session selection, pre-start media failure, suspended Web Audio fallback, speech error and local-only selection, cancellation, and serialized alert and speech dispatch. Engine and storage tests covered fixed timing, cue deduplication, paused recovery, new defaults and schema 4 migration.

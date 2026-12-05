@@ -490,6 +490,37 @@ test('the offline library decodes every clip and the browser plays previews and 
     await context.setOffline(true);
     await page.reload();
     await heading(page, 'Your routines');
+    const cachedFont = await page.evaluate(async () => {
+      const face = '800 32px "Plus Jakarta Sans"';
+      const loaded = await document.fonts.load(face, 'Routine Timer 0123456789');
+      const extended = await document.fonts.load(face, 'Český');
+      const vietnamese = await document.fonts.load(face, 'Việt');
+      const cyrillicExt = await document.fonts.load(face, 'Ґ');
+      const urls = ['latin', 'latin-ext', 'vietnamese', 'cyrillic-ext'].map((subset) =>
+        new URL(`./fonts/plus-jakarta-sans-${subset}.woff2`, location.href));
+      const assets = await Promise.all(urls.map(async (url) => {
+        const response = await fetch(url);
+        return [response.status, response.headers.get('content-type'), url.pathname];
+      }));
+      const sample = document.createElement('span');
+      sample.className = 'countdown';
+      sample.style.position = 'absolute';
+      sample.style.visibility = 'hidden';
+      document.body.append(sample);
+      const digitWidths = [...'0123456789'].map((digit) => {
+        sample.textContent = digit;
+        return sample.getBoundingClientRect().width;
+      });
+      sample.remove();
+      return { cssFamily: getComputedStyle(document.querySelector('h1')).fontFamily, digitWidths,
+        statuses: [loaded, extended, vietnamese, cyrillicExt].map((faces) => faces.map((font) => font.status)),
+        assets };
+    });
+    assert.match(cachedFont.cssFamily, /^"Plus Jakarta Sans"/);
+    assert.equal(new Set(cachedFont.digitWidths).size, 1, 'countdown digits have equal widths');
+    assert.ok(cachedFont.statuses.every((statuses) => statuses.length && statuses.every((status) => status === 'loaded')));
+    assert.ok(cachedFont.assets.every(([status, type, path]) =>
+      status === 200 && type === 'font/woff2' && path.startsWith('/routine-timer/fonts/')));
 
     const decoded = await page.evaluate(async () => {
       const names = await caches.keys();

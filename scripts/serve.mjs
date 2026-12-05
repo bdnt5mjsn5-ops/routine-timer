@@ -12,6 +12,7 @@ const types = {
   '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json',
   '.png': 'image/png',
   '.mp3': 'audio/mpeg',
+  '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 
 createServer(async (req, res) => {

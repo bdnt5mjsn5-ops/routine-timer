@@ -20,6 +20,8 @@ With Node.js 22 or later, use `npm run dev` for local development and `npm test`
 
 Run `npm run build` after changing any site asset. Commit the regenerated root `sw.js` with the change. The build also stages identical production files in `dist/` for testing. An installed service worker updates when the last tab running the previous version closes.
 
+Routine Timer uses a permanent light blue-and-pink design with locally bundled Plus Jakarta Sans. The app caches the font subsets alongside the other production assets for offline use. See [the design specification](DESIGN.md) and [font license](fonts/OFL-1.1.txt).
+
 ## Using the app
 
 - **Routines** opens the library. Use the sort button for manual, alphabetical, and recent ordering. In the editor, use the drag handles to reorder rows and the row menus to duplicate or delete them. Open an activity to edit its name, time or notes. Routines start with five seconds of preparation and advance automatically. From routine details, open **Routine options → Routine settings** to change the transition delay, alerts or speech.

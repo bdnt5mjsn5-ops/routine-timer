@@ -4,7 +4,7 @@
 
 The app uses HTML, CSS, native browser ES modules and a service worker. This keeps the runtime dependency-free, with no framework, CDN, analytics, backend or accounts. Node.js 22+ versions the root service worker and stages a matching static copy for automated browser testing. Node’s built-in test runner covers the timer and storage. Playwright is a development-only dependency for production browser checks.
 
-GitHub Pages serves the checked-in root assets from `main` in branch deployment mode. The root `.nojekyll` marker serves those assets as static files. The build injects a content hash and a list of required assets into the generated root `sw.js` and stages matching production files in `dist/` for testing. All URLs are relative to the app. The manifest, app shell, icons, styles, JavaScript and bundled MP3 files are cached as one release. The service worker must cache that release successfully before activating. Updates wait for old clients to close. The worker then removes only old caches belonging to this app scope and leaves local data alone. After Pages is enabled, pushes to `main` trigger GitHub’s branch deployment.
+GitHub Pages serves the checked-in root assets from `main` in branch deployment mode. The root `.nojekyll` marker serves those assets as static files. The build injects a content hash and a list of required assets into the generated root `sw.js` and stages matching production files in `dist/` for testing. All URLs are relative to the app. The manifest, app shell, icons, styles, JavaScript, bundled MP3 files and font assets are cached as one release. The service worker must cache that release successfully before activating. Updates wait for old clients to close. The worker then removes only old caches belonging to this app scope and leaves local data alone. After Pages is enabled, pushes to `main` trigger GitHub’s branch deployment.
 
 ## Modules
 
@@ -18,7 +18,13 @@ GitHub Pages serves the checked-in root assets from `main` in branch deployment 
 | `views.js`, `components.js`, `sheets.js` | Interface rendering, accessible controls, reusable fields and dialogs |
 | `interactions.js` | Duration wheels, pointer and keyboard reordering, and form reading |
 | `main.js` | Screen and sheet orchestration, active-session guard, persistence, and lifecycle events |
-| `styles.css` | Light theme, safe areas, responsive layout, motion and routine color |
+| `styles.css` | Shared design tokens, local font registration, light components, safe areas, responsive layout, motion and per-routine color |
+
+## Styling and font assets
+
+`styles.css` centralizes palette, spacing, type, radius and elevation tokens. Liquid fill and detail headers mix the existing saved routine accent into light backgrounds. Standalone liquid uses the app palette. Duration wheel styling keeps the 42 px row interval used by the interaction code.
+
+`fonts/` contains four normal variable WOFF2 subsets of Plus Jakarta Sans, covering Latin, Latin Extended, Vietnamese and Cyrillic Extended. Their local Unicode-ranged CSS declarations let the browser select subsets or use system fallback for other scripts. The font files and license ship in the repository root and are versioned with the offline app shell. Source files are from [Tokotype’s Plus Jakarta Sans project](https://github.com/tokotype/PlusJakartaSans) via [Fontsource Variable 5.3.0](https://www.npmjs.com/package/@fontsource-variable/plus-jakarta-sans/v/5.3.0) under the [SIL Open Font License 1.1](fonts/OFL-1.1.txt).
 
 ## Local data
 

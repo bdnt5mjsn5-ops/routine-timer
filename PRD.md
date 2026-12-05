@@ -58,7 +58,7 @@ Provide a standalone countdown timer with hours/minutes/seconds, favorite durati
 The completion summary is temporary and shows actual duration and completed activity count. Actual duration includes preparation and transitions and excludes paused time. Saved routines and active checkpoints persist on the device.
 
 ## 9. Design and accessibility
-One permanent light design. No dark mode, system-theme switching, custom app accent settings, landscape support, keep-awake setting or dedicated larger-text setting requested. No extra display mode initially. Baseline legibility, accessible controls and platform accessibility compatibility should still be evaluated; do not intentionally disable system accessibility without review. Approved direction: modern, premium, playful; balanced colors, soft corners, two tabs (Routines and Timer). See DESIGN.md; exact design tokens remain preliminary.
+One permanent light design. No dark mode, system-theme switching, custom app accent settings, landscape support, keep-awake setting or dedicated larger-text setting requested. No extra display mode initially. Baseline legibility, accessible controls and platform accessibility compatibility should still be evaluated; do not intentionally disable system accessibility without review. The approved visual system uses six blue and pink accents, white and off-white surfaces, restrained gradients and locally bundled Plus Jakarta Sans with tabular countdowns. Apply it across the existing screens, including the two tabs (Routines and Timer), and retain saved routine colors. See DESIGN.md for the palette and component styles.
 
 A top-right gear on both main screens opens application Settings with interface haptics and a built-in offline Sound library with sound and voice previews. A Back action returns to the screen that opened it. No imported sounds, help, feedback, privacy or about screens initially. First launch opens empty library directly; no onboarding. Public-release privacy obligations remain to be reviewed.
 
@@ -93,7 +93,7 @@ All confirmed features remain intended for the personal-use product except the e
 Detailed acceptance tests and timing tolerances will be defined before implementation. The disposable Routine Timer Lab v0.1 prototype passed foreground countdown/transitions, foreground sound/voice, offline launch/execution and pause/resume on the owner’s iPhone. Locked-screen testing failed; music paused during the compatibility test; background operation was deferred without a separate test. Session recovery failed (session lost) and must be implemented and retested. These results do not certify the production application or Android behavior.
 
 ## 13. Open decisions
-- Final app name, icon, exact typography, spacing and palette tokens.
+- Final app name and install icon.
 - Specific PWA framework, storage implementation and development setup; platform-specific capabilities and fallbacks.
 - Duration limits and default settings for new routines.
 - Exact semantics of transition timing, pause/resume, skip, restart, time adjustment and completion summary calculations.
