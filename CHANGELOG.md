@@ -1,5 +1,11 @@
 # Changelog
 
+## Feedback Round 05
+
+- Replaced Round 04’s muted visual styling with a white canvas, saturated blue and pink gradients, larger type, substantial primary controls and a full-width white tab bar.
+- Made saved routine colors prominent on library cards, detail headers and liquid countdowns. Kept Plus Jakarta Sans and increased the size of the tabular timer digits.
+- Applied the same visual language to timer setup, duration wheels, editors, settings, sheets, sound and voice previews and completion. Rebuilt the offline app shell for the release.
+
 ## Feedback Round 04
 
 - Refined the existing light interface with a six-color blue and pink palette, compact cards, stronger typography, quieter borders and shadows, and updated tabs, buttons, settings, wheels and sheets.

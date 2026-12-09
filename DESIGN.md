@@ -1,35 +1,35 @@
 # Routine Timer — UI/UX Design Specification
 
-Version 1.5 | Approved feedback rounds 01–04
+Version 1.6 | Approved feedback rounds 01–05
 
 ## 1. Visual identity
-Routine Timer uses a permanent light appearance. The Coinova reference informs the geometric typography, compact white cards, softly rounded corners, selective gradient surfaces and clear selected-tab treatment. Use these visual cues in the existing Routine Timer layouts and keep the established navigation, control order and workflows.
+Routine Timer has a bold, playful, permanently light appearance. Feedback Round 05 supersedes Round 04’s muted palette treatment and compact typography. The Coinova reference informs the large gradient panels, bold geometric type, prominent icons and clean bottom bar. Use these cues within the existing layouts, navigation and control order.
 
 | Color | Hex | Role |
 | --- | --- | --- |
-| Ocean Blue | `#4D8CC2` | App mark, standalone timer accent and icon tints |
-| Sky Blue | `#98CAFB` | Standalone liquid gradient and cool highlights |
-| Ice Blue | `#C3E1FD` | Selected tabs, duration wheels and cool surfaces |
-| Blush Pink | `#FEC3D9` | Warm end of the standalone liquid gradient and soft accents |
-| Rose Pink | `#FE98BD` | Filled favorite marks and warm highlights |
-| Vibrant Pink | `#FD6CA3` | Accent tint in the routine library empty state |
-| White | `#FFFFFF` | Cards, bottom navigation, menus and sheets |
-| Soft off-white | `#F5F5F7` | Canvas and browser chrome |
+| Ocean Blue | `#4D8CC2` | Blue action gradient, stopwatch art and standalone control accents |
+| Sky Blue | `#98CAFB` | Duration panel, blue action gradient and blue side of the standalone liquid |
+| Ice Blue | `#C3E1FD` | Wheel selection, favorite durations and light side of mixed gradients |
+| Blush Pink | `#FEC3D9` | Pink action gradient, wheel selection and warm tiles |
+| Rose Pink | `#FE98BD` | Favorite durations, warm highlights and the pink side of mixed gradients |
+| Vibrant Pink | `#FD6CA3` | Pink actions, favorite hearts, library empty state and standalone liquid |
+| White | `#FFFFFF` | Canvas, browser chrome, bottom navigation and sheets |
+| Soft off-white | `#F4F8FF` | Secondary cards, editing surfaces and wheel backgrounds |
 | Primary ink | `#161616` | Titles, labels and countdowns |
 | Secondary ink | `#51535D` | Body copy and supporting labels |
-| Action blue | `#245A8F` | Primary buttons with white labels |
-| Dark pink | `#A22454` | Favorite and voice-preview icons |
+| Action blue | `#21588B` | Text and secondary control icons |
+| Dark pink | `#A22454` | Favorites, voice-preview controls and supporting text |
 
-- Use locally bundled Plus Jakarta Sans, with system sans-serif fallback for characters outside the bundled subsets. Use heavier, tightly tracked headings, larger tabular countdowns, and medium body weights. Use consistent numeral widths in session metrics and duration wheels.
-- Use 18 px screen gutters and 16 px on the narrowest layouts. Standard cards use 18 px corners, inset cards use 12 px, primary buttons use 14 px, and sheets use 23 px at the top. Use fine borders and shallow shadows to separate surfaces. Primary actions are typically 50 px high and interactive controls provide 44 px hit areas where practical. Keep form fields and duration wheels readable when the keyboard is open.
-- Concentrate gradients in the existing library empty state, routine detail header, liquid countdown and completion mark. Selected routine colors tint the routine header, progress and liquid fill. Use dark copy on tinted surfaces, including when the selected routine color is black. The standalone countdown uses blue-to-pink liquid.
-- Apply the same field, button, card and row treatments to routine creation and editing, settings, alert toggles, Sound library previews, duration wheels, dialogs and bottom sheets. Give keyboard focus a visible blue outline and allow long titles to wrap.
+- Use locally bundled Plus Jakarta Sans under the SIL Open Font License 1.1, with system fallback for other scripts. Main headings run 32–38 px, section headings about 21–25 px, and routine title rows about 17–21 px. Primary action text is usually 16 px and supporting labels are typically 13–15 px. Scale tabular countdown figures with their panel width, about 74 px at a 430 px viewport and up to 80 px. Use tabular numerals in wheels and session metrics.
+- Use 18 px screen gutters and 16 px on narrower layouts. Main cards use 26 px corners, routine rows use 22 px, inset surfaces use 15 px, primary buttons use 17 px and sheets use 29 px at the top. Filled surfaces and shallow shadows establish depth. Primary actions are usually 54 px tall and touch targets are at least 44 px where practical.
+- Use substantial blue, pink and mixed gradients on timers, primary actions and the existing library empty state. Derive routine cards, headers and waves from the saved routine color. Limit surface lightness and chroma for legibility while using the original hue for progress and decorative accents. Use dark text on colored surfaces and retain a mixed-color standalone liquid treatment.
+- Carry the shared field, card and button styles through editing, alert settings, Sound library previews, menus, sheets, notices and completion. Use a strong colored wheel highlight at the existing 42 px row interval. Keep a visible keyboard focus outline and let long titles wrap.
 
 ## 2. Navigation
-Two evenly spaced bottom tabs for Routines and Timer sit in a white bar with a light border, blue active icon and a soft selection tint. Both main screens have a top-right Settings gear with a 44 px touch target and safe-area padding. Settings has a Back action and does not appear during active or paused sessions. Launch directly into the routine library; empty state offers Create routine. No onboarding or templates. Hide tabs during active sessions; session-related sheets remain available. Users must complete or end a session to navigate elsewhere inside the app. This restriction also applies while paused. OS navigation remains possible.
+Two evenly spaced bottom tabs for Routines and Timer sit in a flat, full-width white bar with a blue-to-pink tile behind the active glyph. Both main screens have a top-right Settings gear with a 44 px touch target and safe-area padding. Settings has a Back action and does not appear during active or paused sessions. Launch directly into the routine library; empty state offers Create routine. No onboarding or templates. Hide tabs during active sessions; session-related sheets remain available. Users must complete or end a session to navigate elsewhere inside the app. This restriction also applies while paused. OS navigation remains possible.
 
 ## 3. Routine library
-Compact vertical list with All and Favorites views and a sort button on one row. Each row shows name, custom icon/color, total duration, activity count and favorite indicator. Tap row to open details. Start routines only from the details screen; no quick-start button on library rows. Add button opens editor. Support duplication, deletion and manual ordering per PRD.
+Vertical list with All and Favorites views and a sort button on one row. Each row uses its saved routine color for a gradient backdrop and shows name, custom icon/color, total duration, activity count and favorite indicator. Tap row to open details. Start routines only from the details screen; no quick-start button on library rows. Add button opens editor. Support duplication, deletion and manual ordering per PRD.
 
 ## 4. Routine details
 Colorful header using routine color, icon, name, duration, activity count. Favorite and overflow actions. Read-only activity list with duration and markers tinted with the routine color; show note indicator rather than note text. Visually distinguish the five-second preparation and configured transitions. Separate Edit action. Sticky Start routine button remains visible while scrolling. The routine options menu shows Routine Settings, Duplicate and Delete in that order. Routine Settings opens the shared sheet and saves directly to the selected routine.

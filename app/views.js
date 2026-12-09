@@ -44,7 +44,7 @@ export function libraryRows(routines, state) {
   }
   return `<div class="routine-list" data-reorder="library">${visible.map((routine) => {
     const stats = routineStats(routine);
-    return `<div class="routine-row" data-reorder-item ${dataId(routine.id)}>
+    return `<div class="routine-row" data-reorder-item ${dataId(routine.id)} ${accent(routine.color)}>
       ${state.reordering ? reorderHandle(`Move ${routine.name}`) : ''}
       ${action('details', routine.name, `class="row-open" ${dataId(routine.id)} ${state.reordering ? 'disabled' : ''}`,
         `${badge(routine.icon, routine.color)}<span class="row-copy"><strong>${esc(routine.name)}</strong>

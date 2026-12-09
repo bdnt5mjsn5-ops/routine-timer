@@ -22,7 +22,7 @@ GitHub Pages serves the checked-in root assets from `main` in branch deployment 
 
 ## Styling and font assets
 
-`styles.css` centralizes palette, spacing, type, radius and elevation tokens. Liquid fill and detail headers mix the existing saved routine accent into light backgrounds. Standalone liquid uses the app palette. Duration wheel styling keeps the 42 px row interval used by the interaction code.
+`styles.css` centralizes palette, gradient, spacing, type, radius and elevation tokens. Library rows, detail headers and liquid read the existing saved routine accent from the view. Color surfaces use an OKLCH lightness range where relative colors are supported and an sRGB tint fallback elsewhere. The standalone liquid uses the app palette. Countdown type scales with the liquid panel, and the duration wheel keeps the 42 px row interval used by the interaction code.
 
 `fonts/` contains four normal variable WOFF2 subsets of Plus Jakarta Sans, covering Latin, Latin Extended, Vietnamese and Cyrillic Extended. Their local Unicode-ranged CSS declarations let the browser select subsets or use system fallback for other scripts. The font files and license ship in the repository root and are versioned with the offline app shell. Source files are from [Tokotype’s Plus Jakarta Sans project](https://github.com/tokotype/PlusJakartaSans) via [Fontsource Variable 5.3.0](https://www.npmjs.com/package/@fontsource-variable/plus-jakarta-sans/v/5.3.0) under the [SIL Open Font License 1.1](fonts/OFL-1.1.txt).
 

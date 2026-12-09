@@ -6,6 +6,13 @@ Run `npm test` for deterministic engine, storage and audio tests and `npm run bu
 
 Engine tests require exact millisecond results on scripted monotonic timestamps. The UI rounds remaining time up and elapsed time down to whole seconds. For device testing, compare a foreground five-minute countdown with a separate clock and expect a one-second or smaller display difference at the finish. Allow about one second of checkpoint granularity after sudden termination.
 
+## Recorded results for Feedback Round 05
+
+- **22 unit tests and seven Chromium scenarios passed.** The production build precached 64 assets under `/routine-timer/`. Runs covered routine and standalone playback, bundled alerts and speech, offline fonts, saved preferences and migration, wake lock, paused recovery and a waiting service worker update.
+- Compared the first styling pass with the Coinova reference and the Round 04 screenshots, then deepened the routine gradients, adjusted the countdown tracking and refined the Timer panel and switch states. Captured 27 final states at 430 × 932 and 320 × 680 CSS pixels in Chromium.
+- Checked horizontal bounds and clipping in the library, details, editors, sheets, Timer and favorites, active and paused sessions, completion and Sound library. Verified the 99:59:59 countdown fits at 320 px, long routine titles wrap, a saved black routine keeps its color, and duration wheels respond to keyboard inputs.
+- Installed iPhone checks remain open for safe areas with the keyboard visible, touch scrolling in sheets and wheels, Reduce Motion, and audible output on hardware.
+
 ## Recorded results for Feedback Round 04
 
 - **22 unit tests and seven production Chromium scenarios passed** under the `/routine-timer/` path. These exercised routine and standalone countdowns, bundled sounds and spoken announcements, session recovery, older saved data and service worker updates. The build precached 64 assets.

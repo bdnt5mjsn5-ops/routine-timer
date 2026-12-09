@@ -20,7 +20,7 @@ With Node.js 22 or later, use `npm run dev` for local development and `npm test`
 
 Run `npm run build` after changing any site asset. Commit the regenerated root `sw.js` with the change. The build also stages identical production files in `dist/` for testing. An installed service worker updates when the last tab running the previous version closes.
 
-Routine Timer uses a permanent light blue-and-pink design with locally bundled Plus Jakarta Sans. The app caches the font subsets alongside the other production assets for offline use. See [the design specification](DESIGN.md) and [font license](fonts/OFL-1.1.txt).
+Routine Timer pairs a white canvas and vivid blue and pink gradients with colorful routine cards and locally bundled Plus Jakarta Sans. The app caches the font subsets alongside the other production assets for offline use. See [the design specification](DESIGN.md) and [font license](fonts/OFL-1.1.txt).
 
 ## Using the app
 
