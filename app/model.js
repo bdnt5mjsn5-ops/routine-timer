@@ -1,7 +1,12 @@
-export const COLORS = {
+export const ROUTINE_COLORS = {
+  indigo: '#5145e5', periwinkle: '#818cf8', sky: '#8cc9ef', 'soft-mint': '#95dcca',
+  lavender: '#cbbbf7', coral: '#ff9eaa', peach: '#ffc4a3', rose: '#f5a9ce',
+};
+const LEGACY_COLORS = {
   teal: '#087f86', mint: '#27a88d', blue: '#4b76ce', violet: '#805ac2',
   pink: '#d34d7a', orange: '#c96b35', yellow: '#b58220', slate: '#617489',
 };
+export const COLORS = { ...LEGACY_COLORS, ...ROUTINE_COLORS };
 export const ICONS = {
   spark: 'Sparkles', sun: 'Sun', moon: 'Moon', bolt: 'Bolt', heart: 'Heart',
   leaf: 'Leaf', book: 'Book', flame: 'Flame', coffee: 'Coffee', target: 'Target',
@@ -43,7 +48,7 @@ export function newDefaults() {
 }
 
 export function newRoutine() {
-  return { id: uid(), name: '', icon: 'spark', color: 'teal', favorite: false,
+  return { id: uid(), name: '', icon: 'spark', color: 'indigo', favorite: false,
     lastUsed: 0, items: [], settings: newDefaults() };
 }
 

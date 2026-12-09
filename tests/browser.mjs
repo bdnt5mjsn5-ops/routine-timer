@@ -100,7 +100,8 @@ test('mobile editing, sorting, app navigation and direct routine settings', asyn
     await button(page, 'Create routine').click();
     await page.getByLabel('Routine name').fill('Morning mobility');
     await page.getByLabel('Sun', { exact: true }).check();
-    await page.getByLabel('pink', { exact: true }).check();
+    assert.equal(await page.getByRole('radio', { name: 'indigo', exact: true }).isChecked(), true);
+    await page.getByRole('radio', { name: 'coral', exact: true }).check();
     assert.equal(await page.getByLabel('Category', { exact: true }).count(), 0);
     await button(page, 'Add activity').click();
     await sheet(page).getByLabel(/Notes/).fill('Keep shoulders relaxed.\nBreathe slowly.');
@@ -136,6 +137,7 @@ test('mobile editing, sorting, app navigation and direct routine settings', asyn
     await button(sheet(page), 'Done').click();
     await button(page, 'Save').click();
     await heading(page, 'Routine details');
+    assert.equal((await saved(page)).routines[0].color, 'coral');
     assert.equal((await saved(page)).routines[0].settings.sound, 'pulse');
     await button(page, 'Routine options').click();
     assert.deepEqual(await sheet(page).locator('.tool-row').evaluateAll((rows) =>
@@ -196,13 +198,15 @@ test('mobile editing, sorting, app navigation and direct routine settings', asyn
     await heading(page, 'Get ready');
     await page.clock.runFor(200);
     await heading(page, 'Shoulder circles');
-    assert.match(await page.locator('#liquid').getAttribute('style'), /#d34d7a/);
+    assert.equal(await page.locator('#liquid').evaluate((node) =>
+      getComputedStyle(node).getPropertyValue('--routine-source').trim()), '#ff9eaa');
     await page.clock.runFor(8000);
     await heading(page, 'Transition');
     assert.equal(await page.getByRole('navigation').count(), 0);
     await page.clock.runFor(2100);
     await heading(page, 'Neck stretch');
-    assert.match(await page.locator('#liquid').getAttribute('style'), /#d34d7a/);
+    assert.equal(await page.locator('#liquid').evaluate((node) =>
+      getComputedStyle(node).getPropertyValue('--routine-source').trim()), '#ff9eaa');
     await page.screenshot({ path: 'test-results/03-active-routine.png', fullPage: true });
     await button(page, 'End').click();
     await button(sheet(page), 'End session').click();
@@ -274,6 +278,8 @@ test('offline migration, exact paused recovery, temporary editing and manual rep
       stored.version = 2;
       const routine = stored.routines[0];
       const [first, second] = routine.items;
+      routine.color = 'blue';
+      stored.active.color = 'blue';
       first.color = 'blue';
       first.overrides = { mode: 'manual', sound: 'none' };
       routine.settings.repeat = 2;
@@ -295,6 +301,10 @@ test('offline migration, exact paused recovery, temporary editing and manual rep
     assert.equal(Object.hasOwn(migrated, 'history'), false);
     assert.equal(Object.hasOwn(migrated, 'categories'), false);
     assert.equal(migrated.routines[0].favorite, true);
+    assert.equal(migrated.routines[0].color, 'blue');
+    assert.equal(migrated.active.color, 'blue');
+    assert.equal(await page.locator('.active-page').evaluate((node) =>
+      getComputedStyle(node).getPropertyValue('--routine-source').trim()), '#4b76ce');
     assert.deepEqual(migrated.routines[0].items.map((activity) => activity.name), [original, 'Original follow-up']);
     assert.equal(migrated.routines[0].items[0].notes, note);
     assert.equal(Object.hasOwn(migrated.routines[0].items[0], 'overrides'), false);
@@ -491,7 +501,7 @@ test('the offline library decodes every clip and the browser plays previews and 
     await page.reload();
     await heading(page, 'Your routines');
     const cachedFont = await page.evaluate(async () => {
-      const face = '800 32px "Plus Jakarta Sans"';
+      const face = '770 32px "Plus Jakarta Sans"';
       const loaded = await document.fonts.load(face, 'Routine Timer 0123456789');
       const extended = await document.fonts.load(face, 'Český');
       const vietnamese = await document.fonts.load(face, 'Việt');
@@ -521,6 +531,14 @@ test('the offline library decodes every clip and the browser plays previews and 
     assert.ok(cachedFont.statuses.every((statuses) => statuses.length && statuses.every((status) => status === 'loaded')));
     assert.ok(cachedFont.assets.every(([status, type, path]) =>
       status === 200 && type === 'font/woff2' && path.startsWith('/routine-timer/fonts/')));
+    const devtools = await context.newCDPSession(page);
+    await devtools.send('DOM.enable');
+    await devtools.send('CSS.enable');
+    const { root } = await devtools.send('DOM.getDocument');
+    const { nodeId } = await devtools.send('DOM.querySelector', { nodeId: root.nodeId, selector: 'h1' });
+    const { fonts } = await devtools.send('CSS.getPlatformFontsForNode', { nodeId });
+    assert.ok(fonts.some((font) => font.familyName === 'Plus Jakarta Sans' && font.isCustomFont && font.glyphCount));
+    await devtools.detach();
 
     const decoded = await page.evaluate(async () => {
       const names = await caches.keys();

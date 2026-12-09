@@ -1,4 +1,4 @@
-import { activityFrom, clock, colorOf, duplicateRoutine, newActivity,
+import { activityFrom, clock, duplicateRoutine, newActivity,
   newRoutine, routineFrom, uid, validateRoutine } from './model.js';
 import { Countdown, routineSession, timerSession } from './engine.js';
 import { freshData, readData, saveData, STORE_KEY } from './storage.js';
@@ -79,7 +79,7 @@ function render(resetScroll = false) {
   const focused = document.activeElement;
   const detail = db.routines.find((routine) => routine.id === detailId);
   let content;
-  if (engine) content = view.active(engine, colorOf);
+  if (engine) content = view.active(engine);
   else if (remoteSession) content = `<div class="page remote-session"><h1 tabindex="-1">Session open in another tab</h1>
     <p>Continue in the tab with the active countdown.</p>${view.secondary('retry-recovery', 'Check again', 'repeat')}</div>`;
   else if (result) content = view.completion(result);

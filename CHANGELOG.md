@@ -1,5 +1,11 @@
 # Changelog
 
+## Feedback Round 06
+
+- Replaced the blue and pink theme with indigo primary actions, Porcelain and white surfaces, lavender secondaries and coral accents. Refined controls, focus states, contrast, spacing and typography across the app.
+- Kept Plus Jakarta Sans, restored natural kerning and opened up heading and countdown spacing. The timer uses larger tabular numerals with stable dark text across the fill range.
+- Added eight coordinated routine swatches. New routines start in indigo and existing routine colors retain their stored values. Updated the offline cache release for the new styling.
+
 ## Feedback Round 05
 
 - Replaced Round 04’s muted visual styling with a white canvas, saturated blue and pink gradients, larger type, substantial primary controls and a full-width white tab bar.

@@ -1,4 +1,4 @@
-import { COLORS, ICONS, MAX_DURATION, SOUNDS, VOICES, colorOf } from './model.js';
+import { COLORS, ICONS, MAX_DURATION, ROUTINE_COLORS, SOUNDS, VOICES, colorOf } from './model.js';
 import { getLocalVoice } from './audio.js';
 
 const paths = {
@@ -56,7 +56,17 @@ export const action = (id, label, extra = '', body = esc(label)) =>
 export const iconButton = (id, label, glyph, extra = '') =>
   action(id, label, `class="icon-button" title="${esc(label)}" ${extra}`, icon(glyph));
 export const dataId = (id) => `data-id="${esc(id)}"`;
-export const accent = (color) => `style="--accent:${colorOf(color)}"`;
+export function accent(color) {
+  const hex = colorOf(color);
+  const [red, green, blue] = [1, 3, 5].map((offset) => {
+    const channel = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+  });
+  const luminance = .2126 * red + .7152 * green + .0722 * blue;
+  // Leave headroom above AA for white lettering on the saturated routine cards.
+  const dark = luminance <= 1.05 / 4.75 - .05;
+  return `style="--accent:${hex}"${dark ? ' data-accent-dark' : ''}`;
+}
 export const badge = (glyph, color) => `<span class="item-icon" ${accent(color)}>${icon(glyph)}</span>`;
 export const selected = (a, b) => a === b ? ' selected' : '';
 export const checked = (value) => value ? ' checked' : '';
@@ -80,8 +90,12 @@ export function toggle(key, label, value, extra = '') {
 
 export function swatches(name, current) {
   const custom = current.startsWith('#');
-  return `<div class="swatches" role="group" aria-label="Color">${Object.entries(COLORS).map(([key, color]) =>
-    `<label class="swatch" style="--swatch:${color}" title="${key}"><input type="radio" name="${name}" value="${key}" aria-label="${key}"${checked(current === key)}><span>${icon('check', 15)}</span></label>`).join('')}
+  const choices = Object.keys(ROUTINE_COLORS);
+  if (Object.hasOwn(COLORS, current) && !Object.hasOwn(ROUTINE_COLORS, current)) choices.push(current);
+  return `<div class="swatches" role="group" aria-label="Color">${choices.map((key) => {
+    const label = key.replace('-', ' ');
+    return `<label class="swatch" style="--swatch:${COLORS[key]}" title="${label}"><input type="radio" name="${name}" value="${key}" aria-label="${label}"${checked(current === key)}><span>${icon('check', 15)}</span></label>`;
+  }).join('')}
     <label class="custom-swatch" title="Custom color"><input type="color" name="customColor" aria-label="Custom color" value="${colorOf(current)}">
       <span class="custom-color-dot ${custom ? 'is-custom' : ''}" aria-hidden="true" style="--custom-color:${colorOf(current)}">${icon('plus', 15)}${icon('check', 15)}</span></label></div>`;
 }

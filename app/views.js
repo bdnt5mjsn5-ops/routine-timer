@@ -162,8 +162,8 @@ export function settings(db) {
     </div></div>`;
 }
 
-function liquid(state, color) {
-  return `<div class="liquid" id="liquid" style="--accent:${color};--level:100%">
+function liquid(state) {
+  return `<div class="liquid" id="liquid" style="--level:100%">
     <div class="liquid-fill" aria-hidden="true"><div class="wave wave-back"></div><div class="wave wave-front"></div></div>
     <div class="liquid-content">
       <span class="liquid-status">${state.status === 'done' ? 'Time is up' : state.status === 'paused' ? 'Paused' : state.phase === 'preparation' ? 'Preparation' : state.phase === 'transition' ? 'Transition' : 'Remaining'}</span>
@@ -177,7 +177,7 @@ function control(id, label, glyph, cls, disabled = false, body = '') {
     glyph ? icon(glyph, cls === 'main-control' ? 30 : 22) : body);
 }
 
-export function active(engine, colorOf) {
+export function active(engine) {
   const s = engine.state;
   const routine = s.kind === 'routine';
   const activity = engine.activity;
@@ -187,10 +187,10 @@ export function active(engine, colorOf) {
   const paused = s.status === 'paused';
   const title = routine ? s.name : 'Timer';
   const currentTitle = s.phase === 'preparation' ? 'Get ready' : s.phase === 'transition' ? 'Transition' : activity?.name ?? '';
-  const color = colorOf(routine ? s.color : 'teal');
+  const paint = routine ? accent(s.color) : '';
   const nextCard = next ? `<div class="next-card"><span class="next-icon">${icon('next', 18)}</span><span class="row-copy">
     <small>Up next</small><strong>${esc(next.name)}</strong></span><span>${lengthText(next.duration)}</span></div>` : '';
-  return `<div class="page active-page" style="--accent:${color}">
+  return `<div class="page active-page" ${paint}>
     <header class="active-header"><span class="brand-mark">${icon('logo', 19)}</span><h1 tabindex="-1">${esc(title)}</h1>
       ${!done ? action('end-confirm', 'End', 'class="text-button end-button"') : '<span></span>'}</header>
     ${routine ? `<div class="routine-progress"><div class="progress-meta"><span>Activity ${s.index + 1} of ${s.plan.length}</span></div>
@@ -198,7 +198,7 @@ export function active(engine, colorOf) {
     ${s.recovered ? `<div class="recovery" role="status">${icon('info', 20)}<div><strong>Session recovered</strong><span>Resume when you’re ready, or end the session.</span></div></div>` : ''}
     ${routine ? `<div class="current-activity"><h2>${esc(currentTitle)}</h2>
       ${s.phase === 'activity' && activity.notes ? `<p class="active-notes" tabindex="0">${esc(activity.notes)}</p>` : ''}</div>` : ''}
-    ${liquid(s, color)}
+    ${liquid(s)}
     <div class="session-metrics"><div><span>Elapsed</span><strong id="elapsed">${clock(s.elapsed / 1000)}</strong></div>
       ${routine ? '<div><span>Total remaining</span><strong id="total-remaining">00:00</strong></div>' : ''}</div>
     ${done ? `<div class="full-action">${primary('dismiss-timer', 'Dismiss')}</div>` : s.recovered ? `<div class="full-action">${primary('play-toggle', 'Resume', 'play')}</div>${nextCard}` : `

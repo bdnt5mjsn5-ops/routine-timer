@@ -6,6 +6,14 @@ Run `npm test` for deterministic engine, storage and audio tests and `npm run bu
 
 Engine tests require exact millisecond results on scripted monotonic timestamps. The UI rounds remaining time up and elapsed time down to whole seconds. For device testing, compare a foreground five-minute countdown with a separate clock and expect a one-second or smaller display difference at the finish. Allow about one second of checkpoint granularity after sudden termination.
 
+## Feedback Round 06 contrast and typography review
+
+- Reviewed 30 Chromium states at 430 × 932 and 320 × 680 CSS px, including preparation, transition, running, paused, recovered, and completed views. Compared with the supplied recording, then separated wheel highlights from their edges and strengthened the routine liquid boundary. Checked long names, horizontal bounds, visible text clipping, wheel keyboard input, and the 99:59:59 display.
+- Repeat rendered contrast checks with the eight current swatches, all eight legacy swatches, and custom light, dark and saturated values. Sample pixels behind the text with its paint hidden and compare with the actual computed foreground. Check gradients and both wave edges from empty through full. In 480 element and fill checks, the lowest sampled ratios were 5.04:1 for library cards, 5.08:1 for summary cards, 5.48:1 for routine liquid, and 5.93:1 for standalone liquid.
+- Check relevant control edges, icons and their adjacent surfaces at 3:1 or higher. The tested switch, field and wheel edges measured 3.40:1 or above. White on the solid primary action measured 6.30:1. Test destructive actions, focus, toggle positions and selected states separately from decorative backgrounds.
+- The production browser suite checks the rendered custom font in Chromium through DevTools after an offline reload, verifies all four local WOFF2 subsets and measures equal digit widths. Keep these checks alongside the retained routine and checkpoint color, audio, wake-lock and recovery checks.
+- On a physical iPhone, check installation and cache updates, screen and keyboard safe areas, wheel scrolling, Reduce Motion, and actual audible output.
+
 ## Recorded results for Feedback Round 05
 
 - **22 unit tests and seven Chromium scenarios passed.** The production build precached 64 assets under `/routine-timer/`. Runs covered routine and standalone playback, bundled alerts and speech, offline fonts, saved preferences and migration, wake lock, paused recovery and a waiting service worker update.
